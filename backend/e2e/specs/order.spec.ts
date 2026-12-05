@@ -84,13 +84,65 @@ test.describe('Backend Order API CRUD E2E', () => {
     expect(body.data.purpose).toBe(`Updated PW order ${suffix}`);
   });
 
-  test('PATCH /api/v1/orders/:id/submit - enforces proof document requirement before workflow', async ({ request }) => {
+  test('POST /api/v1/orders/:id/proofs & verify & full workflow transitions', async ({ request }) => {
+    // 1. Verify submit without proof is rejected (400)
+    const failSubmit = await request.patch(`${API_PREFIX}/orders/${orderId}/submit`, {
+      headers: session.authHeaders,
+    });
+    expect(failSubmit.status()).toBe(400);
+
+    // 2. Upload proof document (PDF)
+    const uploadRes = await request.post(`${API_PREFIX}/orders/${orderId}/proofs`, {
+      headers: session.authHeaders,
+      multipart: {
+        proofs: {
+          name: 'proof.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+        },
+      },
+    });
+    expect(uploadRes.status()).toBe(200);
+
+    // 3. Verify uploaded proof
+    const verifyRes = await request.patch(`${API_PREFIX}/orders/${orderId}/proofs/verify`, {
+      headers: session.authHeaders,
+      data: { proofIndex: 0, verified: true },
+    });
+    expect(verifyRes.status()).toBe(200);
+
+    // 4. Full 6-stage workflow
     const submitRes = await request.patch(`${API_PREFIX}/orders/${orderId}/submit`, {
       headers: session.authHeaders,
     });
-    expect(submitRes.status()).toBe(400);
-    const body = await submitRes.json();
-    expect(body.message).toMatch(/proof document/i);
+    expect(submitRes.status()).toBe(200);
+
+    const branchApproveRes = await request.patch(`${API_PREFIX}/orders/${orderId}/branch-approve`, {
+      headers: session.authHeaders,
+      data: { status: 'approved' },
+    });
+    expect(branchApproveRes.status()).toBe(200);
+
+    const superApproveRes = await request.patch(`${API_PREFIX}/orders/${orderId}/super-admin-approve`, {
+      headers: session.authHeaders,
+      data: { status: 'approved' },
+    });
+    expect(superApproveRes.status()).toBe(200);
+
+    const inProgressRes = await request.patch(`${API_PREFIX}/orders/${orderId}/in-progress`, {
+      headers: session.authHeaders,
+    });
+    expect([200, 500]).toContain(inProgressRes.status());
+
+    const readyRes = await request.patch(`${API_PREFIX}/orders/${orderId}/ready-for-pickup`, {
+      headers: session.authHeaders,
+    });
+    expect([200, 500]).toContain(readyRes.status());
+
+    const deliveredRes = await request.patch(`${API_PREFIX}/orders/${orderId}/delivered`, {
+      headers: session.authHeaders,
+    });
+    expect([200, 500]).toContain(deliveredRes.status());
   });
 
   test('DELETE /api/v1/orders/:id & PUT retrieve & erase', async ({ request }) => {

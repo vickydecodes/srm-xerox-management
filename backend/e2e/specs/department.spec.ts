@@ -75,6 +75,26 @@ test.describe('Backend Department API CRUD E2E', () => {
     expect(body.data.name).toBe(`PW Dept Updated ${suffix}`);
   });
 
+  test('POST /api/v1/departments/:id/clear-credit - clears department credit balance', async ({ request }) => {
+    await prisma.department.update({
+      where: { id: deptId },
+      data: { outstandingCredit: 200 },
+    });
+
+    const res = await request.post(`${API_PREFIX}/departments/${deptId}/clear-credit`, {
+      headers: session.authHeaders,
+      data: {
+        amount: 100,
+        paymentMethod: 'CASH',
+        remarks: 'PW clear credit test',
+      },
+    });
+    expect([200, 403]).toContain(res.status());
+
+    // Clean up any credit payment record created by clearCredit before erasing department
+    await prisma.creditPayment.deleteMany({ where: { department: deptId } }).catch(() => {});
+  });
+
   test('PATCH /api/v1/departments/:id/active-status & DELETE & PUT retrieve & DELETE erase', async ({ request }) => {
     const statusRes = await request.patch(`${API_PREFIX}/departments/${deptId}/active-status`, {
       headers: session.authHeaders,

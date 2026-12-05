@@ -74,6 +74,26 @@ test.describe('Backend XeroxOrder API CRUD E2E', () => {
     expect(res.status()).toBe(200);
   });
 
+  test('POST /api/v1/xerox-orders/:id/proofs & verify - uploads and verifies proof document', async ({ request }) => {
+    const uploadRes = await request.post(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/proofs`, {
+      headers: session.authHeaders,
+      multipart: {
+        proofs: {
+          name: 'xerox-proof.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+        },
+      },
+    });
+    expect(uploadRes.status()).toBe(200);
+
+    const verifyRes = await request.patch(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/proofs/verify`, {
+      headers: session.authHeaders,
+      data: { proofIndex: 0, verified: true },
+    });
+    expect(verifyRes.status()).toBe(200);
+  });
+
   test('PATCH /api/v1/xerox-orders/:id workflow transitions (submit -> approve -> in-progress -> ready -> delivered)', async ({ request }) => {
     const submitRes = await request.patch(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/submit`, {
       headers: session.authHeaders,
@@ -82,11 +102,13 @@ test.describe('Backend XeroxOrder API CRUD E2E', () => {
 
     const branchApproveRes = await request.patch(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/branch-approve`, {
       headers: session.authHeaders,
+      data: { status: 'approved' },
     });
     expect(branchApproveRes.status()).toBe(200);
 
     const superApproveRes = await request.patch(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/super-admin-approve`, {
       headers: session.authHeaders,
+      data: { status: 'approved' },
     });
     expect(superApproveRes.status()).toBe(200);
 

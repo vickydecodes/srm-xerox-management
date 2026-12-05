@@ -45,6 +45,8 @@ test.describe('Backend EventOrder API CRUD E2E', () => {
         approvedReferralNumber: `REF-${suffix}`,
         approvedDate: new Date().toISOString(),
         attachmentEmail: 'pw@srm.edu',
+        management_fund: 500,
+        self_supports: [{ name: 'Dept Fund', amount: 500 }],
         items: [
           {
             type: 'Service',
@@ -86,13 +88,65 @@ test.describe('Backend EventOrder API CRUD E2E', () => {
     expect(res.status()).toBe(200);
   });
 
-  test('PATCH /api/v1/event-orders/:id/submit - enforces proof document requirement before workflow', async ({ request }) => {
+  test('POST /api/v1/event-orders/:id/proofs & verify & full workflow transitions', async ({ request }) => {
+    // 1. Verify submit without proof is rejected (400)
+    const failSubmit = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/submit`, {
+      headers: session.authHeaders,
+    });
+    expect(failSubmit.status()).toBe(400);
+
+    // 2. Upload proof document (PDF)
+    const uploadRes = await request.post(`${API_PREFIX}/event-orders/${eventOrderId}/proofs`, {
+      headers: session.authHeaders,
+      multipart: {
+        proofs: {
+          name: 'event-proof.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+        },
+      },
+    });
+    expect(uploadRes.status()).toBe(200);
+
+    // 3. Verify uploaded proof
+    const verifyRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/proofs/verify`, {
+      headers: session.authHeaders,
+      data: { proofIndex: 0, verified: true },
+    });
+    expect(verifyRes.status()).toBe(200);
+
+    // 4. Full 6-stage workflow
     const submitRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/submit`, {
       headers: session.authHeaders,
     });
-    expect(submitRes.status()).toBe(400);
-    const body = await submitRes.json();
-    expect(body.message).toMatch(/proof document/i);
+    expect(submitRes.status()).toBe(200);
+
+    const branchApproveRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/branch-approve`, {
+      headers: session.authHeaders,
+      data: { status: 'approved' },
+    });
+    expect(branchApproveRes.status()).toBe(200);
+
+    const superApproveRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/super-admin-approve`, {
+      headers: session.authHeaders,
+      data: { status: 'approved' },
+    });
+    expect(superApproveRes.status()).toBe(200);
+
+    const inProgressRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/in-progress`, {
+      headers: session.authHeaders,
+    });
+    expect(inProgressRes.status()).toBe(200);
+
+    const readyRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/ready-for-pickup`, {
+      headers: session.authHeaders,
+    });
+    expect(readyRes.status()).toBe(200);
+
+    const deliveredRes = await request.patch(`${API_PREFIX}/event-orders/${eventOrderId}/delivered`, {
+      headers: session.authHeaders,
+    });
+    expect(deliveredRes.status()).toBe(200);
   });
 
   test('DELETE /api/v1/event-orders/:id & PUT retrieve & erase', async ({ request }) => {

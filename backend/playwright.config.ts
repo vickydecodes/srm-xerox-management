@@ -12,9 +12,6 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: process.env.API_BASE_URL || 'http://localhost:3000',
-    extraHTTPHeaders: {
-      'Content-Type': 'application/json',
-    },
   },
   webServer: {
     command: 'npx tsx src/server.ts',

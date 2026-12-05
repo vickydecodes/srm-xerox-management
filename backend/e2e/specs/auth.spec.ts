@@ -87,4 +87,29 @@ test.describe('Backend Auth API E2E', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
   });
+
+  test('POST /api/v1/auths/change-password & admin/reset-password - updates and resets passwords', async ({ request }) => {
+    const newPassword = 'NewPassword123!';
+    const changeRes = await request.post(`${API_PREFIX}/auths/change-password`, {
+      headers: session.authHeaders,
+      data: {
+        currentPassword: session.password,
+        newPassword,
+      },
+    });
+    expect(changeRes.status()).toBe(200);
+    const changeBody = await changeRes.json();
+    expect(changeBody.success).toBe(true);
+
+    const resetRes = await request.post(`${API_PREFIX}/auths/admin/reset-password`, {
+      headers: session.authHeaders,
+      data: {
+        targetId: session.userId,
+        newPassword: session.password,
+      },
+    });
+    expect(resetRes.status()).toBe(200);
+    const resetBody = await resetRes.json();
+    expect(resetBody.success).toBe(true);
+  });
 });

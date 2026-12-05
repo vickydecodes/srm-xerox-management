@@ -33,4 +33,18 @@ test.describe('Backend Setting API E2E', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
   });
+
+  test('POST /api/v1/settings/preview-pdf & preview-docx - generates previews', async ({ request }) => {
+    const pdfRes = await request.post(`${API_PREFIX}/settings/preview-pdf`, {
+      headers: session.authHeaders,
+      data: { pdfTitle: 'SRM Preview PDF' },
+    });
+    expect(pdfRes.status()).toBe(200);
+
+    const docxRes = await request.post(`${API_PREFIX}/settings/preview-docx`, {
+      headers: session.authHeaders,
+      data: { pdfTitle: 'SRM Preview DOCX' },
+    });
+    expect(docxRes.status()).toBe(200);
+  });
 });

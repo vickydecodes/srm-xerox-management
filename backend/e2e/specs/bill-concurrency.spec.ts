@@ -239,3 +239,115 @@ test.describe('Backend Bill Lifecycle & Concurrency E2E', () => {
     expect(updatedInvProd?.quantity).toBe(0);
   });
 });
+
+test.describe('Backend Bill Credit Approval & Department Reports E2E', () => {
+  let session: TestAdminSession;
+  let branchId: string;
+  let deptId: string;
+  let approveBillId: string;
+  let rejectBillId: string;
+  const suffix = randomUUID().slice(0, 6).toUpperCase();
+
+  test.beforeAll(async ({ request }) => {
+    session = await createTestAdminSession(request);
+
+    const branch = await prisma.branch.create({
+      data: { name: `PW Bill Branch ${suffix}`, code: `PWBB-${suffix}`, active: true },
+    });
+    branchId = branch.id;
+
+    const dept = await prisma.department.create({
+      data: {
+        name: `PW Bill Dept ${suffix}`,
+        code: `PWBD-${suffix}`,
+        branch: branchId,
+        outstandingCredit: 0,
+        active: true,
+      },
+    });
+    deptId = dept.id;
+
+    const bill1 = await prisma.bill.create({
+      data: {
+        code: `PW-CR1-${suffix}`,
+        paymentMethod: 'CREDIT',
+        status: 'UNPAID',
+        approvalStatus: 'pending',
+        branch: branchId,
+        department: deptId,
+        createdBy: session.userId,
+        subtotal: 100,
+        total: 100,
+        items: {
+          create: [{ type: 'Service', item: 'dummy', name: 'Print', quantity: 2, price: 50, total: 100 }],
+        },
+      },
+    });
+    approveBillId = bill1.id;
+
+    const bill2 = await prisma.bill.create({
+      data: {
+        code: `PW-CR2-${suffix}`,
+        paymentMethod: 'CREDIT',
+        status: 'UNPAID',
+        approvalStatus: 'pending',
+        branch: branchId,
+        department: deptId,
+        createdBy: session.userId,
+        subtotal: 100,
+        total: 100,
+        items: {
+          create: [{ type: 'Service', item: 'dummy', name: 'Print', quantity: 2, price: 50, total: 100 }],
+        },
+      },
+    });
+    rejectBillId = bill2.id;
+  });
+
+  test.afterAll(async () => {
+    const ids = [approveBillId, rejectBillId].filter(Boolean);
+    if (ids.length > 0) {
+      await prisma.billItem.deleteMany({ where: { bill: { in: ids } } }).catch(() => {});
+      await prisma.bill.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
+    }
+    if (deptId) await prisma.department.deleteMany({ where: { id: deptId } }).catch(() => {});
+    if (branchId) await prisma.branch.deleteMany({ where: { id: branchId } }).catch(() => {});
+    if (session) await session.cleanup();
+  });
+
+  test('PATCH /api/v1/bills/:id/approve-credit & reject-credit - approves and rejects credit bills', async ({ request }) => {
+    const approveRes = await request.patch(`${API_PREFIX}/bills/${approveBillId}/approve-credit`, {
+      headers: session.authHeaders,
+      data: { remarks: 'Approved by PW' },
+    });
+    expect(approveRes.status()).toBe(200);
+
+    const rejectRes = await request.patch(`${API_PREFIX}/bills/${rejectBillId}/reject-credit`, {
+      headers: session.authHeaders,
+      data: { remarks: 'Rejected by PW' },
+    });
+    expect(rejectRes.status()).toBe(200);
+  });
+
+  test('GET /api/v1/bills/department/:id & report endpoints - fetches department bills and reports', async ({ request }) => {
+    const listRes = await request.get(`${API_PREFIX}/bills/department/${deptId}`, {
+      headers: session.authHeaders,
+    });
+    expect(listRes.status()).toBe(200);
+
+    const reportRes = await request.get(`${API_PREFIX}/bills/department/${deptId}/report`, {
+      headers: session.authHeaders,
+    });
+    expect(reportRes.status()).toBe(200);
+
+    const pdfRes = await request.get(`${API_PREFIX}/bills/department/${deptId}/report/pdf`, {
+      headers: session.authHeaders,
+    });
+    expect(pdfRes.status()).toBe(200);
+
+    const docxRes = await request.get(`${API_PREFIX}/bills/department/${deptId}/report/docx`, {
+      headers: session.authHeaders,
+    });
+    expect(docxRes.status()).toBe(200);
+  });
+});
