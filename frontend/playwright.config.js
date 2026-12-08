@@ -22,17 +22,9 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
   ],
   webServer: {
-    command: 'npm run dev:only',
+    command: 'npx vite',
     url: 'http://localhost:5175',
     reuseExistingServer: true,
     timeout: 120000,

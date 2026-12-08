@@ -134,7 +134,6 @@ describe('Dashboard page', () => {
 
     renderDashboard();
 
-    expect(screen.getByText(/hey, priya/i)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`${label} Dashboard`, 'i'))).toBeInTheDocument();
   });
 

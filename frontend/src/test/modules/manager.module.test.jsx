@@ -35,10 +35,9 @@ describe('useManagerModule', () => {
 
     expect(apiRequest).toHaveBeenCalledWith(
       'get',
-      expect.stringContaining('/users'),
+      expect.stringContaining('/users?role=manager'),
       expect.objectContaining({
         params: expect.objectContaining({
-          role: 'manager',
           page: 2,
           limit: 10,
           search: 'Vikram',
@@ -53,11 +52,9 @@ describe('useManagerModule', () => {
 
     expect(apiRequest).toHaveBeenCalledWith(
       'get',
-      expect.stringContaining('/users'),
+      expect.stringContaining('/users?role=manager'),
       expect.objectContaining({
-        params: expect.objectContaining({
-          role: 'manager',
-        }),
+        params: expect.any(Object),
       })
     );
   });

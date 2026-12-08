@@ -218,15 +218,15 @@ describe("AuthContext", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    let returned;
     await act(async () => {
-      returned = await result.current.login({
-        email: "bad@example.com",
-        password: "wrong",
-      });
+      await expect(
+        result.current.login({
+          email: "bad@example.com",
+          password: "wrong",
+        })
+      ).rejects.toThrow("Invalid credentials");
     });
 
-    expect(returned).toBe(err);
     expect(result.current.user).toBeNull();
     expect(result.current.loggingIn).toBe(false);
     expect(mockNavigate).not.toHaveBeenCalledWith(

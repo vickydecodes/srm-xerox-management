@@ -38,6 +38,7 @@ vi.mock('@/components/ui/datatable', () => ({
 }));
 
 const creditsState = {
+  allow: { create: true, update: true, delete: true },
   useCreditColumns: vi.fn(() => []),
   state: [],
   filters: {

@@ -4,9 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "npm run test:e2e:chromium",
-    "dev": "vite",
-    "dev:only": "vite",
+    "dev": "npm run test && npm run test:e2e && vite",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
