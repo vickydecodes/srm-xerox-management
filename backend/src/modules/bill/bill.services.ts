@@ -116,24 +116,40 @@ export const adjustStockForBill = async (
 };
 
 export const createBill = async (data: CreateBillPayload, createdBy: string) => {
-  // If this is for an order, make sure it exists and isn't already billed
+  const isLinkedToOrder = Boolean(data.order || data.eventOrder || data.xeroxOrder);
+
+  // Fetch linked order, department, and creator user in parallel
+  const [order, eventOrder, xeroxOrder, dept, creatorUser] = await Promise.all([
+    data.order ? Order.findById(data.order) : Promise.resolve(null),
+    data.eventOrder ? EventOrder.findById(data.eventOrder) : Promise.resolve(null),
+    data.xeroxOrder ? XeroxOrder.findById(data.xeroxOrder) : Promise.resolve(null),
+    data.department ? Department.findById(data.department) : Promise.resolve(null),
+    isLinkedToOrder ? User.findById(createdBy) : Promise.resolve(null),
+  ]);
+
   if (data.order) {
-    const order = await Order.findById(data.order);
     if (!order) throw new Error('Order not found');
     if (order.bill) throw new Error('Order is already billed');
   }
   if (data.eventOrder) {
-    const eventOrder = await EventOrder.findById(data.eventOrder);
     if (!eventOrder) throw new Error('Event order not found');
     if (eventOrder.bill) throw new Error('Event order is already billed');
   }
   if (data.xeroxOrder) {
-    const xeroxOrder = await XeroxOrder.findById(data.xeroxOrder);
     if (!xeroxOrder) throw new Error('Xerox order not found');
     if (xeroxOrder.bill) throw new Error('Xerox order is already billed');
   }
+  if (data.department && !dept && data.paymentMethod === 'CREDIT' && !isLinkedToOrder) {
+    throw new Error('Department not found');
+  }
 
-  const isLinkedToOrder = Boolean(data.order || data.eventOrder || data.xeroxOrder);
+  // Validate shop ownership before mutating stock or saving the bill
+  const linkedDoc = order || eventOrder || xeroxOrder;
+  if (linkedDoc && creatorUser && creatorUser.role !== 'super_admin') {
+    if (linkedDoc.shop && creatorUser.shop && linkedDoc.shop.toString() !== creatorUser.shop.toString()) {
+      throw new Error('This order belongs to another shop');
+    }
+  }
 
   await adjustStockForBill([], data.items as any);
 
@@ -144,23 +160,17 @@ export const createBill = async (data: CreateBillPayload, createdBy: string) => 
   if (data.paymentMethod === 'CREDIT') {
     status = 'UNPAID';
     if (isLinkedToOrder) {
-      // Linked to order
       approvalStatus = 'approved';
     } else {
-      // Direct CREDIT bill
       approvalStatus = 'pending';
     }
   } else {
-    // CASH or UPI bills are immediately paid and approved
     status = 'PAID';
     approvalStatus = 'approved';
   }
 
-  if (data.department && !data.branch) {
-    const dept = await Department.findById(data.department);
-    if (dept?.branch) {
-      data.branch = dept.branch.toString();
-    }
+  if (dept && !data.branch && dept.branch) {
+    data.branch = dept.branch.toString();
   }
 
   const bill = new Bill({
@@ -180,74 +190,45 @@ export const createBill = async (data: CreateBillPayload, createdBy: string) => 
 
   await bill.save();
 
-  // If this is a direct CREDIT bill, apply the credit now.
-  // Otherwise (linked to order), apply it when the order is marked delivered.
-  if (data.paymentMethod === 'CREDIT' && data.department && !isLinkedToOrder) {
-    const dept = await Department.findById(data.department);
-    if (!dept) throw new Error('Department not found');
+  // Run post-save credit & linked-order updates in parallel
+  const postSaveOps: Promise<any>[] = [];
 
-    if (approvalStatus === 'approved') {
-      dept.outstandingCredit += bill.total;
-      await applyCreditBalance(dept);
-      await dept.save();
-    }
+  if (data.paymentMethod === 'CREDIT' && dept && !isLinkedToOrder && approvalStatus === 'approved') {
+    dept.outstandingCredit += bill.total;
+    postSaveOps.push(
+      applyCreditBalance(dept).then(() => dept.save())
+    );
   }
 
-  if (data.order) {
-    const order = await Order.findById(data.order);
-    if (order) {
-      const creatorUser = await User.findById(createdBy);
-      if (creatorUser && creatorUser.role !== 'super_admin') {
-        if (order.shop && creatorUser.shop && order.shop.toString() !== creatorUser.shop.toString()) {
-          throw new Error('This order belongs to another shop');
-        }
-      }
-      if (!order.shop && creatorUser?.shop) {
-        order.shop = creatorUser.shop as any;
-      }
-      order.bill = bill._id as any;
-      order.status = 'ready_for_pickup';
-
-      await order.save();
+  if (order) {
+    if (!order.shop && creatorUser?.shop) {
+      order.shop = creatorUser.shop as any;
     }
+    order.bill = bill._id as any;
+    order.status = 'ready_for_pickup';
+    postSaveOps.push(order.save());
   }
 
-  if (data.eventOrder) {
-    const eventOrder = await EventOrder.findById(data.eventOrder);
-    if (eventOrder) {
-      const creatorUser = await User.findById(createdBy);
-      if (creatorUser && creatorUser.role !== 'super_admin') {
-        if (eventOrder.shop && creatorUser.shop && eventOrder.shop.toString() !== creatorUser.shop.toString()) {
-          throw new Error('This order belongs to another shop');
-        }
-      }
-      if (!eventOrder.shop && creatorUser?.shop) {
-        eventOrder.shop = creatorUser.shop as any;
-      }
-      eventOrder.bill = bill._id as any;
-      eventOrder.status = 'ready_for_pickup';
-
-      await eventOrder.save();
+  if (eventOrder) {
+    if (!eventOrder.shop && creatorUser?.shop) {
+      eventOrder.shop = creatorUser.shop as any;
     }
+    eventOrder.bill = bill._id as any;
+    eventOrder.status = 'ready_for_pickup';
+    postSaveOps.push(eventOrder.save());
   }
 
-  if (data.xeroxOrder) {
-    const xeroxOrder = await XeroxOrder.findById(data.xeroxOrder);
-    if (xeroxOrder) {
-      const creatorUser = await User.findById(createdBy);
-      if (creatorUser && creatorUser.role !== 'super_admin') {
-        if (xeroxOrder.shop && creatorUser.shop && xeroxOrder.shop.toString() !== creatorUser.shop.toString()) {
-          throw new Error('This order belongs to another shop');
-        }
-      }
-      if (!xeroxOrder.shop && creatorUser?.shop) {
-        xeroxOrder.shop = creatorUser.shop as any;
-      }
-      xeroxOrder.bill = bill._id as any;
-      xeroxOrder.status = 'ready_for_pickup';
-
-      await xeroxOrder.save();
+  if (xeroxOrder) {
+    if (!xeroxOrder.shop && creatorUser?.shop) {
+      xeroxOrder.shop = creatorUser.shop as any;
     }
+    xeroxOrder.bill = bill._id as any;
+    xeroxOrder.status = 'ready_for_pickup';
+    postSaveOps.push(xeroxOrder.save());
+  }
+
+  if (postSaveOps.length > 0) {
+    await Promise.all(postSaveOps);
   }
 
   const updatedBill = await Bill.findById(bill._id);

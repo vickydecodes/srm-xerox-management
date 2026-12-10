@@ -3,8 +3,8 @@ import { Buffer } from 'buffer';
 import path from 'path';
 import fs from 'fs';
 import Bill from '@db/models/bill.model.ts';
-import Setting from '@db/models/setting.model.ts';
 import prisma from '@config/prisma.config.js';
+import { getSettings } from '../setting/setting.services.ts';
 
 // Helper: draw dashed line
 function drawDashedLine(doc: PDFKit.PDFDocument, startX: number, y: number, endX: number, dashLen = 3, spaceLen = 2) {
@@ -755,44 +755,23 @@ export const generateBillPdf = async (id: string): Promise<Buffer> => {
     throw new Error('Bill not found');
   }
 
-  // 1. Resolve Department if missing or raw string ID
   let deptObj = typeof bill.department === 'object' && bill.department?.name ? bill.department : null;
-  if (!deptObj) {
-    const rawDeptId =
-      (bill.department && typeof bill.department === 'object' ? bill.department._id || bill.department.id : bill.department) ||
+  const rawDeptId = !deptObj
+    ? (bill.department && typeof bill.department === 'object' ? bill.department._id || bill.department.id : bill.department) ||
       bill.order?.department ||
       bill.eventOrder?.department ||
-      bill.xeroxOrder?.department;
+      bill.xeroxOrder?.department
+    : null;
 
-    if (rawDeptId) {
-      const foundDept = await prisma.department.findUnique({ where: { id: String(rawDeptId) } });
-      if (foundDept) {
-        deptObj = { ...foundDept, _id: foundDept.id };
-        bill.department = deptObj;
-      }
-    }
-  }
-
-  // 2. Resolve Branch if missing or raw string ID
   let branchObj = typeof bill.branch === 'object' && bill.branch?.name ? bill.branch : null;
-  if (!branchObj) {
-    const rawBranchId =
-      (bill.branch && typeof bill.branch === 'object' ? bill.branch._id || bill.branch.id : bill.branch) ||
+  const rawBranchId = !branchObj
+    ? (bill.branch && typeof bill.branch === 'object' ? bill.branch._id || bill.branch.id : bill.branch) ||
       deptObj?.branch ||
       bill.order?.branch ||
       bill.eventOrder?.branch ||
-      bill.xeroxOrder?.branch;
+      bill.xeroxOrder?.branch
+    : null;
 
-    if (rawBranchId) {
-      const foundBranch = await prisma.branch.findUnique({ where: { id: String(rawBranchId) } });
-      if (foundBranch) {
-        branchObj = { ...foundBranch, _id: foundBranch.id };
-        bill.branch = branchObj;
-      }
-    }
-  }
-
-  // Look up shop ID associated with this bill
   const shopId =
     (bill.shop && typeof bill.shop === 'object' ? bill.shop._id || bill.shop.id : bill.shop) ||
     bill.createdBy?.shop?._id ||
@@ -802,17 +781,26 @@ export const generateBillPdf = async (id: string): Promise<Buffer> => {
     bill.xeroxOrder?.shop ||
     bill.eventOrder?.shop;
 
-  let docSetting = null;
-  if (shopId) {
-    docSetting = await Setting.findOne({ shop: String(shopId) });
+  // Run independent lookups + cached settings in parallel
+  const [foundDept, foundBranch, docSetting] = await Promise.all([
+    rawDeptId ? prisma.department.findUnique({ where: { id: String(rawDeptId) } }) : Promise.resolve(null),
+    rawBranchId ? prisma.branch.findUnique({ where: { id: String(rawBranchId) } }) : Promise.resolve(null),
+    getSettings(shopId ? String(shopId) : null),
+  ]);
+
+  if (foundDept) {
+    deptObj = { ...foundDept, _id: foundDept.id };
+    bill.department = deptObj;
   }
 
-  if (!docSetting) {
-    docSetting = await Setting.findOne({ shop: null });
-  }
-
-  if (!docSetting) {
-    docSetting = await Setting.findOne({});
+  if (foundBranch) {
+    branchObj = { ...foundBranch, _id: foundBranch.id };
+    bill.branch = branchObj;
+  } else if (!branchObj && deptObj?.branch) {
+    const fallbackBranch = await prisma.branch.findUnique({ where: { id: String(deptObj.branch) } });
+    if (fallbackBranch) {
+      bill.branch = { ...fallbackBranch, _id: fallbackBranch.id };
+    }
   }
 
   return generatePdfBuffer(bill, docSetting);
@@ -836,7 +824,7 @@ export const generateDepartmentReportPdf = async (report: any): Promise<Buffer> 
     minute: '2-digit',
   });
 
-  const docSetting = (await Setting.findOne({ shop: null })) || (await Setting.findOne({}));
+  const docSetting = await getSettings(null);
   const pdfTitle = docSetting?.pdfTitle || 'THE REPROGRAPHICS CENTRE';
   const email = docSetting?.srmCollegeEmail || 'srmxerox@srmist.edu.in';
 

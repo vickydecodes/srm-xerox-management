@@ -1,6 +1,17 @@
 import Setting from '@db/models/setting.model.ts';
 
+const settingsCache = new Map<string, any>();
+
+export const clearSettingsCache = () => {
+  settingsCache.clear();
+};
+
 export const getSettings = async (shopId?: string | null) => {
+  const cacheKey = shopId ? String(shopId) : '__global__';
+  if (settingsCache.has(cacheKey)) {
+    return settingsCache.get(cacheKey);
+  }
+
   let settings = null;
   if (shopId) {
     settings = await Setting.findOne({ shop: String(shopId) });
@@ -30,6 +41,7 @@ export const getSettings = async (shopId?: string | null) => {
     }).save();
   }
 
+  settingsCache.set(cacheKey, settings);
   return settings;
 };
 
@@ -48,5 +60,6 @@ export const updateSettings = async (data: any, shopId?: string | null) => {
     { $set: payload },
     { new: true, upsert: true }
   );
+  clearSettingsCache();
   return settings;
 };
