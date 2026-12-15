@@ -50,5 +50,26 @@ export const applySecurityMiddlewares = (app: Express) => {
   app.use(compression());
   console.log('✅ Response compression enabled');
 
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many login attempts, please try again after 15 minutes' },
+  });
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 1500,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many requests, please try again later' },
+  });
+
+  app.use('/api/v1/auths/login', loginLimiter);
+  app.use('/api', apiLimiter);
+  console.log('✅ Rate limiters enabled (login: 15 failed/15m, api: 1500/15m)');
+
   console.log('🟢 Security middleware setup complete\n');
 };
