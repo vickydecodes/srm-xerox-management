@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import {
   IconReceipt,
   IconLogout2,
@@ -13,18 +14,18 @@ import {
   IconCreditCard,
 } from "@tabler/icons-react";
 
-import Bill from "@/pages/bill/bill";
-import BillCreation from "@/pages/bill-creation/bill-creation";
-import ChangePassword from "@/pages/changepassword/changepassword";
-import Profile from "@/pages/profile/profile";
-import Dashboard from "@/pages/dashboard/dashboard";
+const Bill = lazy(() => import("@/pages/bill/bill"));
+const BillCreation = lazy(() => import("@/pages/bill-creation/bill-creation"));
+const ChangePassword = lazy(() => import("@/pages/changepassword/changepassword"));
+const Profile = lazy(() => import("@/pages/profile/profile"));
+const Dashboard = lazy(() => import("@/pages/dashboard/dashboard"));
 import Redirect from "./redirect";
-import EventOrder from "@/pages/event-order/event-order";
-import XeroxOrder from "@/pages/xerox-order/xerox-order";
-import OrdersPage from "@/pages/order/orders";
-import InventoryProduct from "@/pages/inventory-product/inventory-product";
-import Settings from "@/pages/settings/settings"; 
-import Credits from "@/pages/credits/credits";
+const EventOrder = lazy(() => import("@/pages/event-order/event-order"));
+const XeroxOrder = lazy(() => import("@/pages/xerox-order/xerox-order"));
+const OrdersPage = lazy(() => import("@/pages/order/orders"));
+const InventoryProduct = lazy(() => import("@/pages/inventory-product/inventory-product"));
+const Settings = lazy(() => import("@/pages/settings/settings")); 
+const Credits = lazy(() => import("@/pages/credits/credits"));
 
 
 export const shopAdminRoutes = {

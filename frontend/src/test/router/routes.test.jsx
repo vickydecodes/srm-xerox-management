@@ -172,9 +172,9 @@ describe("AppRoutes", () => {
     expect(screen.getByTestId("login")).toBeInTheDocument();
   });
 
-  it("redirects authenticated user away from / to role home", () => {
+  it("redirects authenticated user away from / to role home", async () => {
     renderAt("/", { role: "super_admin", loading: false });
-    expect(screen.getByTestId("layout")).toBeInTheDocument();
+    expect(await screen.findByTestId("layout")).toBeInTheDocument();
   });
 
   it("blocks unauthenticated access to role routes (redirect to login)", () => {
@@ -187,9 +187,9 @@ describe("AppRoutes", () => {
     expect(screen.getByTestId("layout")).toBeInTheDocument();
   });
 
-  it("redirects wrong role to their own home", () => {
+  it("redirects wrong role to their own home", async () => {
     renderAt("/super_admin/", { role: "staff", loading: false });
-    expect(screen.getByTestId("layout")).toBeInTheDocument();
+    expect(await screen.findByTestId("layout")).toBeInTheDocument();
   });
 
   it("shows public 404 for unknown top-level path when unauthenticated", () => {

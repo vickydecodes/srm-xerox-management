@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import {
     IconBuildingCommunity,
     IconKey,
@@ -12,17 +13,17 @@ import {
     IconPlus,
 } from '@tabler/icons-react';
 
-import Department from "@/pages/department/department";
-import DepartmentAdmin from "@/pages/department-admin/department-admin";
-import ChangePassword from "@/pages/changepassword/changepassword";
-import Profile from "@/pages/profile/profile";
-import Dashboard from "@/pages/dashboard/dashboard";
+const Department = lazy(() => import("@/pages/department/department"));
+const DepartmentAdmin = lazy(() => import("@/pages/department-admin/department-admin"));
+const ChangePassword = lazy(() => import("@/pages/changepassword/changepassword"));
+const Profile = lazy(() => import("@/pages/profile/profile"));
+const Dashboard = lazy(() => import("@/pages/dashboard/dashboard"));
 import Redirect from "./redirect";
-import EventOrder from "@/pages/event-order/event-order";
-import XeroxOrder from "@/pages/xerox-order/xerox-order";
-import OrderCreation from "@/pages/order-creation/order-creation";
-import Credits from "@/pages/credits/credits";
-import Bill from "@/pages/bill/bill";
+const EventOrder = lazy(() => import("@/pages/event-order/event-order"));
+const XeroxOrder = lazy(() => import("@/pages/xerox-order/xerox-order"));
+const OrderCreation = lazy(() => import("@/pages/order-creation/order-creation"));
+const Credits = lazy(() => import("@/pages/credits/credits"));
+const Bill = lazy(() => import("@/pages/bill/bill"));
 
 
 export const branchAdminRoutes = {

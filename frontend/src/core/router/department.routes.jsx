@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import {
   IconKey,
   IconLogout2,
@@ -9,13 +10,13 @@ import {
   IconClipboardList,
 } from "@tabler/icons-react";
 import Redirect from "./redirect";
-import ChangePassword from "@/pages/changepassword/changepassword";
-import Profile from "@/pages/profile/profile";
-import Dashboard from "@/pages/dashboard/dashboard";
-import DepartmentOrdersPage from "@/pages/order/department-orders";
-import OrderCreation from "@/pages/order-creation/order-creation";
-import Credits from "@/pages/credits/credits";
-import Bill from "@/pages/bill/bill";
+const ChangePassword = lazy(() => import("@/pages/changepassword/changepassword"));
+const Profile = lazy(() => import("@/pages/profile/profile"));
+const Dashboard = lazy(() => import("@/pages/dashboard/dashboard"));
+const DepartmentOrdersPage = lazy(() => import("@/pages/order/department-orders"));
+const OrderCreation = lazy(() => import("@/pages/order-creation/order-creation"));
+const Credits = lazy(() => import("@/pages/credits/credits"));
+const Bill = lazy(() => import("@/pages/bill/bill"));
 
 export const departmentAdminRoutes = {
   role: "department_admin",

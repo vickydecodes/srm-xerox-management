@@ -1,4 +1,5 @@
 
+import { Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import Layout from '@/components/global/layout.jsx';
 import { adminRoutes } from './admin.routes.jsx';
@@ -26,7 +27,8 @@ const roleRouteGroups = [
 
 export default function AppRoutes() {
     return (
-        <Routes>
+        <Suspense fallback={null}>
+            <Routes>
             {roleRouteGroups.map((group) => (
                 <Route key={group.role} element={<ProtectedRoute allowedRoles={[group.role]} />}>
                     <Route
@@ -56,5 +58,6 @@ export default function AppRoutes() {
             <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
             <Route path="*" element={<PublicNotFound />} />
         </Routes>
+        </Suspense>
     );
 }

@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import {
   IconBoxSeam,
   IconBuildingCommunity,
@@ -24,29 +25,29 @@ import {
   IconPlus,
 } from "@tabler/icons-react";
 
-import Department from "@/pages/department/department";
-import Service from "@/pages/service/service";
-import Product from "@/pages/product/product";
-import Bill from "@/pages/bill/bill";
-import Branch from "@/pages/branch/branch";
-import BranchAdmin from "@/pages/branch-admin/branch-admin";
-import Manager from "@/pages/manager/manager";
-import BillCreation from "@/pages/bill-creation/bill-creation";
-import InventoryProduct from "@/pages/inventory-product/inventory-product";
-import ShopAdmin from "@/pages/shop-admin/shop-admin";
-import StaffAdmin from "@/pages/staff-admin/staff-admin";
-import DepartmentAdmin from "@/pages/department-admin/department-admin";
-import ChangePassword from "@/pages/changepassword/changepassword";
-import Profile from "@/pages/profile/profile";
-import Dashboard from "@/pages/dashboard/dashboard";
+const Department = lazy(() => import("@/pages/department/department"));
+const Service = lazy(() => import("@/pages/service/service"));
+const Product = lazy(() => import("@/pages/product/product"));
+const Bill = lazy(() => import("@/pages/bill/bill"));
+const Branch = lazy(() => import("@/pages/branch/branch"));
+const BranchAdmin = lazy(() => import("@/pages/branch-admin/branch-admin"));
+const Manager = lazy(() => import("@/pages/manager/manager"));
+const BillCreation = lazy(() => import("@/pages/bill-creation/bill-creation"));
+const InventoryProduct = lazy(() => import("@/pages/inventory-product/inventory-product"));
+const ShopAdmin = lazy(() => import("@/pages/shop-admin/shop-admin"));
+const StaffAdmin = lazy(() => import("@/pages/staff-admin/staff-admin"));
+const DepartmentAdmin = lazy(() => import("@/pages/department-admin/department-admin"));
+const ChangePassword = lazy(() => import("@/pages/changepassword/changepassword"));
+const Profile = lazy(() => import("@/pages/profile/profile"));
+const Dashboard = lazy(() => import("@/pages/dashboard/dashboard"));
 import Redirect from "./redirect";
-import EventOrder from "@/pages/event-order/event-order";
-import XeroxOrder from "@/pages/xerox-order/xerox-order";
-import OrdersPage from "@/pages/order/orders";
-import OrderCreation from "@/pages/order-creation/order-creation";
-import Credits from "@/pages/credits/credits";
-import Settings from "@/pages/settings/settings";
-import Shop from "@/pages/shop/shop";
+const EventOrder = lazy(() => import("@/pages/event-order/event-order"));
+const XeroxOrder = lazy(() => import("@/pages/xerox-order/xerox-order"));
+const OrdersPage = lazy(() => import("@/pages/order/orders"));
+const OrderCreation = lazy(() => import("@/pages/order-creation/order-creation"));
+const Credits = lazy(() => import("@/pages/credits/credits"));
+const Settings = lazy(() => import("@/pages/settings/settings"));
+const Shop = lazy(() => import("@/pages/shop/shop"));
 
 export const adminRoutes = {
   role: "super_admin",
