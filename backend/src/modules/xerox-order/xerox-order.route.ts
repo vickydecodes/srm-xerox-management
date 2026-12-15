@@ -26,6 +26,8 @@ import {
   markXeroxOrderDelivered,
   uploadXeroxOrderProofs,
   verifyXeroxOrderProof,
+  downloadXeroxOrderPdf,
+  downloadXeroxOrderDocx,
 } from './xerox-order.controller.js';
 
 const router = Router();
@@ -47,6 +49,8 @@ router.post(
 router.get('/', getAllXeroxOrders);
 
 router.get('/:id', getXeroxOrderById);
+router.get('/:id/pdf', downloadXeroxOrderPdf);
+router.get('/:id/docx', downloadXeroxOrderDocx);
 
 router.put(
   '/:id',

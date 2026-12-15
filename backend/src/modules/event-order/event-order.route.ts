@@ -26,6 +26,8 @@ import {
   markEventOrderDelivered,
   uploadEventOrderProofs,
   verifyEventOrderProof,
+  downloadEventOrderPdf,
+  downloadEventOrderDocx,
 } from './event-order.controller.js';
 
 const router = Router();
@@ -47,6 +49,8 @@ router.post(
 router.get('/', getAllEventOrders);
 
 router.get('/:id', getEventOrderById);
+router.get('/:id/pdf', downloadEventOrderPdf);
+router.get('/:id/docx', downloadEventOrderDocx);
 
 router.put(
   '/:id',

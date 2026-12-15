@@ -436,6 +436,30 @@ const controllers = {
 
     return sendResponse.updated(res, 'order', order);
   },
+
+  downloadOrderPdf: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const order = await service.getOrderById(id);
+    if (!order) return sendResponse.notFound(res, 'order');
+
+    const { generateOrderPdf } = await import('./exportorder.util.js');
+    const pdfBuffer = await generateOrderPdf(order);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename=order-${id}.pdf`);
+    res.send(pdfBuffer);
+  },
+
+  downloadOrderDocx: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const order = await service.getOrderById(id);
+    if (!order) return sendResponse.notFound(res, 'order');
+
+    const { generateOrderDocx } = await import('./exportorder.util.js');
+    const docxBuffer = await generateOrderDocx(order);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename=order-${id}.docx`);
+    res.send(docxBuffer);
+  },
 };
 
 export const {
@@ -454,4 +478,6 @@ export const {
   markOrderDelivered,
   uploadOrderProofs,
   verifyOrderProof,
+  downloadOrderPdf,
+  downloadOrderDocx,
 } = wrapControllers(controllers);

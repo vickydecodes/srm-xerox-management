@@ -73,11 +73,21 @@ test.describe('Backend EventOrder API CRUD E2E', () => {
     expect(Array.isArray(body.data)).toBe(true);
   });
 
-  test('GET /api/v1/event-orders/:id - fetches event order by ID', async ({ request }) => {
+  test('GET /api/v1/event-orders/:id - fetches event order by ID & exports PDF/DOCX', async ({ request }) => {
     const res = await request.get(`${API_PREFIX}/event-orders/${eventOrderId}`, {
       headers: session.authHeaders,
     });
     expect(res.status()).toBe(200);
+
+    const pdfRes = await request.get(`${API_PREFIX}/event-orders/${eventOrderId}/pdf`, {
+      headers: session.authHeaders,
+    });
+    expect(pdfRes.status()).toBe(200);
+
+    const docxRes = await request.get(`${API_PREFIX}/event-orders/${eventOrderId}/docx`, {
+      headers: session.authHeaders,
+    });
+    expect(docxRes.status()).toBe(200);
   });
 
   test('PUT /api/v1/event-orders/:id - updates event order', async ({ request }) => {

@@ -7,7 +7,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Eye, Printer, FileDown } from "lucide-react";
+import { printPdf, downloadDocx } from "@/core/api/api.service";
+import { toast } from "sonner";
+
+const printXeroxOrderPdf = async (orderId) => {
+  try {
+    await printPdf(`/xerox-orders/${orderId}/pdf`);
+  } catch (err) {
+    console.error("Failed to print xerox order:", err);
+    toast.error(err?.response?.data?.message || err?.message || "Failed to print order");
+  }
+};
+
+const downloadXeroxOrderDocx = async (orderId, code) => {
+  try {
+    await downloadDocx(`/xerox-orders/${orderId}/docx`, `xerox-order-${code || orderId}.docx`);
+  } catch (err) {
+    console.error("Failed to download xerox order:", err);
+    toast.error(err?.response?.data?.message || err?.message || "Failed to download order");
+  }
+};
 import { Hint } from "@/core/utils/tooltip.util";
 import formatdate from "@/core/utils/formatdate.util";
 import { useAuth } from "@/core/contexts/auth.context";
@@ -155,7 +175,35 @@ export const useXeroxOrderColumns = (xeroxOrders) => {
           isShopOrStaff;
 
         return (
-          <DropdownMenu>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              onClick={() => xeroxOrders.openView(order)}
+              title="View"
+            >
+              <Eye className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              onClick={() => printXeroxOrderPdf(order._id)}
+              title="Print"
+            >
+              <Printer className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-blue-600 hover:text-blue-900 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-200 dark:hover:bg-blue-950/50"
+              onClick={() => downloadXeroxOrderDocx(order._id, order.code)}
+              title="Download (Word)"
+            >
+              <FileDown className="size-4" />
+            </Button>
+            <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="size-8">
                 <MoreHorizontal className="size-4" />
@@ -243,6 +291,7 @@ export const useXeroxOrderColumns = (xeroxOrders) => {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         );
       },
     },

@@ -359,6 +359,30 @@ const controllers = {
 
     return sendResponse.updated(res, 'XeroxOrder', order);
   },
+
+  downloadXeroxOrderPdf: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const xeroxOrder = await service.getXeroxOrderById(id);
+    if (!xeroxOrder) return sendResponse.notFound(res, 'XeroxOrder');
+
+    const { generateOrderPdf } = await import('../order/exportorder.util.js');
+    const pdfBuffer = await generateOrderPdf(xeroxOrder);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename=xerox-order-${id}.pdf`);
+    res.send(pdfBuffer);
+  },
+
+  downloadXeroxOrderDocx: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const xeroxOrder = await service.getXeroxOrderById(id);
+    if (!xeroxOrder) return sendResponse.notFound(res, 'XeroxOrder');
+
+    const { generateOrderDocx } = await import('../order/exportorder.util.js');
+    const docxBuffer = await generateOrderDocx(xeroxOrder);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename=xerox-order-${id}.docx`);
+    res.send(docxBuffer);
+  },
 };
 
 export const {
@@ -377,4 +401,6 @@ export const {
   markXeroxOrderDelivered,
   uploadXeroxOrderProofs,
   verifyXeroxOrderProof,
+  downloadXeroxOrderPdf,
+  downloadXeroxOrderDocx,
 } = wrapControllers(controllers);

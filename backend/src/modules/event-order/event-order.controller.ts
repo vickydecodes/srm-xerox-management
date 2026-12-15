@@ -366,6 +366,30 @@ const controllers = {
 
     return sendResponse.updated(res, 'EventOrder', order);
   },
+
+  downloadEventOrderPdf: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const eventOrder = await service.getEventOrderById(id);
+    if (!eventOrder) return sendResponse.notFound(res, 'EventOrder');
+
+    const { generateOrderPdf } = await import('../order/exportorder.util.js');
+    const pdfBuffer = await generateOrderPdf(eventOrder);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename=event-order-${id}.pdf`);
+    res.send(pdfBuffer);
+  },
+
+  downloadEventOrderDocx: async (req: Request<{ id: string }>, res: Response) => {
+    const { id } = req.params;
+    const eventOrder = await service.getEventOrderById(id);
+    if (!eventOrder) return sendResponse.notFound(res, 'EventOrder');
+
+    const { generateOrderDocx } = await import('../order/exportorder.util.js');
+    const docxBuffer = await generateOrderDocx(eventOrder);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename=event-order-${id}.docx`);
+    res.send(docxBuffer);
+  },
 };
 
 export const {
@@ -384,4 +408,6 @@ export const {
   markEventOrderDelivered,
   uploadEventOrderProofs,
   verifyEventOrderProof,
+  downloadEventOrderPdf,
+  downloadEventOrderDocx,
 } = wrapControllers(controllers);

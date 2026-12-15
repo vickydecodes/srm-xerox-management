@@ -27,6 +27,8 @@ import {
   markOrderDelivered,
   uploadOrderProofs,
   verifyOrderProof,
+  downloadOrderPdf,
+  downloadOrderDocx,
 } from './order.controller.js';
 
 
@@ -58,6 +60,8 @@ router.get('/', getAllOrders);
 
 
 router.get('/:id', getOrderById);
+router.get('/:id/pdf', downloadOrderPdf);
+router.get('/:id/docx', downloadOrderDocx);
 
 
 router.put(

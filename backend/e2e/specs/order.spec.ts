@@ -67,11 +67,21 @@ test.describe('Backend Order API CRUD E2E', () => {
     expect(Array.isArray(body.data)).toBe(true);
   });
 
-  test('GET /api/v1/orders/:id - fetches order by ID', async ({ request }) => {
+  test('GET /api/v1/orders/:id - fetches order by ID & exports PDF/DOCX', async ({ request }) => {
     const res = await request.get(`${API_PREFIX}/orders/${orderId}`, {
       headers: session.authHeaders,
     });
     expect(res.status()).toBe(200);
+
+    const pdfRes = await request.get(`${API_PREFIX}/orders/${orderId}/pdf`, {
+      headers: session.authHeaders,
+    });
+    expect(pdfRes.status()).toBe(200);
+
+    const docxRes = await request.get(`${API_PREFIX}/orders/${orderId}/docx`, {
+      headers: session.authHeaders,
+    });
+    expect(docxRes.status()).toBe(200);
   });
 
   test('PUT /api/v1/orders/:id - updates order', async ({ request }) => {

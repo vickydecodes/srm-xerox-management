@@ -59,11 +59,21 @@ test.describe('Backend XeroxOrder API CRUD E2E', () => {
     expect(Array.isArray(body.data)).toBe(true);
   });
 
-  test('GET /api/v1/xerox-orders/:id - fetches xerox order by ID', async ({ request }) => {
+  test('GET /api/v1/xerox-orders/:id - fetches xerox order by ID & exports PDF/DOCX', async ({ request }) => {
     const res = await request.get(`${API_PREFIX}/xerox-orders/${xeroxOrderId}`, {
       headers: session.authHeaders,
     });
     expect(res.status()).toBe(200);
+
+    const pdfRes = await request.get(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/pdf`, {
+      headers: session.authHeaders,
+    });
+    expect(pdfRes.status()).toBe(200);
+
+    const docxRes = await request.get(`${API_PREFIX}/xerox-orders/${xeroxOrderId}/docx`, {
+      headers: session.authHeaders,
+    });
+    expect(docxRes.status()).toBe(200);
   });
 
   test('PUT /api/v1/xerox-orders/:id - updates xerox order', async ({ request }) => {
