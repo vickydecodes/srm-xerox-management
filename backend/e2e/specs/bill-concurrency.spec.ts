@@ -350,4 +350,53 @@ test.describe('Backend Bill Credit Approval & Department Reports E2E', () => {
     });
     expect(docxRes.status()).toBe(200);
   });
+
+  test('POST /api/v1/bills - creates a direct CREDIT bill and an order-linked bill', async ({ request }) => {
+    // 1. Direct CREDIT bill via API
+    const creditRes = await request.post(`${API_PREFIX}/bills`, {
+      headers: session.authHeaders,
+      data: {
+        paymentMethod: 'CREDIT',
+        department: deptId,
+        items: [{ type: 'Service', item: 'dummy', name: 'Print', quantity: 2, price: 50 }],
+      },
+    });
+    expect(creditRes.status()).toBe(201);
+    const creditBody = await creditRes.json();
+    const creditBillId = creditBody.data?._id || creditBody.data?.id;
+    expect(creditBillId).toBeTruthy();
+
+    // 2. Order-linked bill via API
+    const order = await prisma.order.create({
+      data: {
+        code: `PW-ORD-${suffix}`,
+        orderType: 'XEROX_ORDER',
+        purpose: 'PW Bill Link Test',
+        status: 'pending',
+        createdBy: session.userId,
+        branch: branchId,
+        department: deptId,
+        items: [{ type: 'Service', item: 'dummy', name: 'Print', quantity: 2, price: 50, total: 100 }],
+      },
+    });
+
+    const orderBillRes = await request.post(`${API_PREFIX}/bills`, {
+      headers: session.authHeaders,
+      data: {
+        paymentMethod: 'CREDIT',
+        department: deptId,
+        order: order.id,
+        items: [{ type: 'Service', item: 'dummy', name: 'Print', quantity: 2, price: 50 }],
+      },
+    });
+    expect(orderBillRes.status()).toBe(201);
+    const orderBillBody = await orderBillRes.json();
+    const orderBillId = orderBillBody.data?._id || orderBillBody.data?.id;
+    expect(orderBillId).toBeTruthy();
+
+    // Cleanup created bills and order
+    await prisma.billItem.deleteMany({ where: { bill: { in: [creditBillId, orderBillId] } } }).catch(() => {});
+    await prisma.bill.deleteMany({ where: { id: { in: [creditBillId, orderBillId] } } }).catch(() => {});
+    await prisma.order.deleteMany({ where: { id: order.id } }).catch(() => {});
+  });
 });

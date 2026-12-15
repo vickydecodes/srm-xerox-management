@@ -1,6 +1,7 @@
 import Setting from '@db/models/setting.model.ts';
 
-const settingsCache = new Map<string, any>();
+const SETTINGS_CACHE_TTL_MS = 60_000;
+const settingsCache = new Map<string, { value: any; expiresAt: number }>();
 
 export const clearSettingsCache = () => {
   settingsCache.clear();
@@ -8,8 +9,12 @@ export const clearSettingsCache = () => {
 
 export const getSettings = async (shopId?: string | null) => {
   const cacheKey = shopId ? String(shopId) : '__global__';
-  if (settingsCache.has(cacheKey)) {
-    return settingsCache.get(cacheKey);
+  const cached = settingsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+  if (cached) {
+    settingsCache.delete(cacheKey);
   }
 
   let settings = null;
@@ -41,7 +46,10 @@ export const getSettings = async (shopId?: string | null) => {
     }).save();
   }
 
-  settingsCache.set(cacheKey, settings);
+  settingsCache.set(cacheKey, {
+    value: settings,
+    expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+  });
   return settings;
 };
 
