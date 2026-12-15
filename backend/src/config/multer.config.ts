@@ -35,7 +35,7 @@ export const proofUpload = multer({
   storage: multer.memoryStorage(),
   fileFilter: proofFileFilter,
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB
+    fileSize: 2 * 1024 * 1024, // 2MB max per proof document
     fieldSize: 50 * 1024 * 1024, // 50MB
   },
 });

@@ -555,6 +555,12 @@ function EventOrderForm({
   };
 
   const handleItemFileChange = (index, file) => {
+    if (file && file.size > 2 * 1024 * 1024) {
+      toast.error("Each proof document must be 2MB or less");
+      const inputEl = document.getElementById(`item-attachment-${index}`);
+      if (inputEl) inputEl.value = "";
+      return;
+    }
     form.setValue(`items.${index}.attachmentFile`, file, { shouldValidate: true });
     if (file) {
       form.setValue(`items.${index}.attachment`, {
@@ -1218,6 +1224,9 @@ function EventOrderForm({
                                           </Button>
                                         )}
                                       </div>
+                                      <p className="text-[11px] text-muted-foreground mt-1">
+                                        Max 2MB per document (PDF or Image)
+                                      </p>
                                       {form.formState.errors?.items?.[idx]?.attachment && (
                                         <p className="text-[11px] text-destructive mt-1 font-medium">
                                           {form.formState.errors.items[idx].attachment.message || "Attach approved draft is required"}

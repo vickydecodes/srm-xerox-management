@@ -975,6 +975,11 @@ export default function OrderForm({ form, shops = [], searchProducts }) {
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
+                                  if (file.size > 2 * 1024 * 1024) {
+                                    toast.error("Each proof document must be 2MB or less");
+                                    e.target.value = "";
+                                    return;
+                                  }
                                   const reader = new FileReader();
                                   reader.onload = () => {
                                     form.setValue(
@@ -991,6 +996,9 @@ export default function OrderForm({ form, shops = [], searchProducts }) {
                                   reader.readAsDataURL(file);
                                 }}
                               />
+                              <p className="text-[10px] text-muted-foreground mt-0.5">
+                                Max 2MB per document (PDF or Image)
+                              </p>
                               {form.formState.errors?.items?.[index]?.attachment && (
                                 <p className="text-[10px] text-destructive mt-0.5 font-medium">
                                   {form.formState.errors.items[index].attachment.message || "Attach approved document is required"}
