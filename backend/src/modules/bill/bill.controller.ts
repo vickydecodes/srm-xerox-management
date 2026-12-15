@@ -11,6 +11,12 @@ import User from '@db/models/user.model.ts';
 import Department from '@db/models/department.model.ts';
 import { Role } from '@typings/auth.types.ts';
 
+const extractId = (val: any): string => {
+  if (!val) return '';
+  if (typeof val === 'object') return String(val._id ?? val.id ?? '');
+  return String(val);
+};
+
 const isShopOrSuper = (role?: string) =>
   role === 'shop_admin' || role === 'staff' || role === 'super_admin';
 
@@ -83,14 +89,14 @@ const controllers = {
     const role = req.user?.role;
     if (role === 'department_admin') {
       const userDept = req.user?.department ? String(req.user.department) : (req.user?.id ? (await User.findById(req.user.id))?.department?.toString() : undefined);
-      if (bill.paymentMethod !== 'CREDIT' || String(bill.department) !== String(userDept)) {
+      if (bill.paymentMethod !== 'CREDIT' || extractId(bill.department) !== String(userDept)) {
         return sendResponse.forbidden?.(res, 'Access denied to this bill') ?? res.status(403).json({ message: 'Forbidden' });
       }
     } else if (role === 'branch_admin' || role === 'manager') {
       const userBranch = req.user?.branch ? String(req.user.branch) : (req.user?.id ? (await User.findById(req.user.id))?.branch?.toString() : undefined);
-      let isBranch = String(bill.branch) === String(userBranch);
+      let isBranch = extractId(bill.branch) === String(userBranch);
       if (!isBranch && bill.department) {
-        const dept = await Department.findById(bill.department);
+        const dept = await Department.findById(extractId(bill.department));
         if (dept && String(dept.branch) === String(userBranch)) {
           isBranch = true;
         }
@@ -180,14 +186,14 @@ const controllers = {
     const role = req.user?.role;
     if (role === 'department_admin') {
       const userDept = req.user?.department ? String(req.user.department) : (req.user?.id ? (await User.findById(req.user.id))?.department?.toString() : undefined);
-      if (bill.paymentMethod !== 'CREDIT' || String(bill.department) !== String(userDept)) {
+      if (bill.paymentMethod !== 'CREDIT' || extractId(bill.department) !== String(userDept)) {
         return sendResponse.forbidden?.(res, 'Access denied to this bill') ?? res.status(403).json({ message: 'Forbidden' });
       }
     } else if (role === 'branch_admin' || role === 'manager') {
       const userBranch = req.user?.branch ? String(req.user.branch) : (req.user?.id ? (await User.findById(req.user.id))?.branch?.toString() : undefined);
-      let isBranch = String(bill.branch) === String(userBranch);
+      let isBranch = extractId(bill.branch) === String(userBranch);
       if (!isBranch && bill.department) {
-        const dept = await Department.findById(bill.department);
+        const dept = await Department.findById(extractId(bill.department));
         if (dept && String(dept.branch) === String(userBranch)) {
           isBranch = true;
         }
@@ -214,14 +220,14 @@ const controllers = {
     const role = req.user?.role;
     if (role === 'department_admin') {
       const userDept = req.user?.department ? String(req.user.department) : (req.user?.id ? (await User.findById(req.user.id))?.department?.toString() : undefined);
-      if (bill.paymentMethod !== 'CREDIT' || String(bill.department) !== String(userDept)) {
+      if (bill.paymentMethod !== 'CREDIT' || extractId(bill.department) !== String(userDept)) {
         return sendResponse.forbidden?.(res, 'Access denied to this bill') ?? res.status(403).json({ message: 'Forbidden' });
       }
     } else if (role === 'branch_admin' || role === 'manager') {
       const userBranch = req.user?.branch ? String(req.user.branch) : (req.user?.id ? (await User.findById(req.user.id))?.branch?.toString() : undefined);
-      let isBranch = String(bill.branch) === String(userBranch);
+      let isBranch = extractId(bill.branch) === String(userBranch);
       if (!isBranch && bill.department) {
-        const dept = await Department.findById(bill.department);
+        const dept = await Department.findById(extractId(bill.department));
         if (dept && String(dept.branch) === String(userBranch)) {
           isBranch = true;
         }
