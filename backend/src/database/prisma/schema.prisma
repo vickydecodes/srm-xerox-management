@@ -96,6 +96,11 @@ model Order {
   updatedAt DateTime @updatedAt
 
   bills Bill[]
+
+  @@index([deleted, status, createdAt])
+  @@index([branch])
+  @@index([department])
+  @@index([shop])
 }
 
 model EventOrder {
@@ -156,6 +161,11 @@ model XeroxOrder {
   updatedAt DateTime @updatedAt
 
   bills Bill[]
+
+  @@index([deleted, status, createdAt])
+  @@index([branch])
+  @@index([department])
+  @@index([shop])
 }
 
 model Service {
@@ -251,6 +261,12 @@ model Bill {
   deletedAt DateTime?
 
   items BillItem[]
+
+  @@index([deleted, status, createdAt])
+  @@index([branch])
+  @@index([department])
+  @@index([shop])
+  @@index([createdBy])
 }
 
 model BillItem {
@@ -264,6 +280,8 @@ model BillItem {
 
   bill    String
   billObj Bill   @relation(fields: [bill], references: [id], onDelete: Cascade)
+
+  @@index([bill])
 }
 
 model Counter {
