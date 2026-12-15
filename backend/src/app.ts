@@ -1,4 +1,5 @@
 import express, { Express, Request, Response } from 'express';
+import compression from 'compression';
 import { ENV } from '@config/env.config.js';
 import prisma from '@config/prisma.config.js';
 import errorHandler from '@core/errors/handler.error.ts';
@@ -18,6 +19,7 @@ app.get('/', (req: Request, res: Response) => {
   res.send('SAP CRM API is running smoothly 🔐');
 });
 
+app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(tracer);
