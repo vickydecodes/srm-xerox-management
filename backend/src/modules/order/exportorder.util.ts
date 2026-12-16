@@ -24,21 +24,37 @@ async function prepareOrderForExport(order: any) {
   const rawShopId =
     typeof order.shop === 'object' ? order.shop?._id || order.shop?.id : order.shop;
 
-  const [foundDept, foundBranch, docSetting] = await Promise.all([
+  const [foundDept, foundBranch, foundShop, docSetting] = await Promise.all([
     rawDeptId && typeof order.department !== 'object'
       ? prisma.department.findUnique({ where: { id: String(rawDeptId) } })
       : Promise.resolve(null),
     rawBranchId && typeof order.branch !== 'object'
       ? prisma.branch.findUnique({ where: { id: String(rawBranchId) } })
       : Promise.resolve(null),
+    rawShopId && typeof order.shop !== 'object'
+      ? prisma.shop.findUnique({ where: { id: String(rawShopId) } })
+      : Promise.resolve(null),
     getSettings(rawShopId ? String(rawShopId) : null),
   ]);
+
+  const resolvedShop = rawShopId
+    ? foundShop
+      ? { ...foundShop, _id: foundShop.id }
+      : order.shop
+    : { name: 'NOT ASSIGNED' };
+
+  const resolvedCreatedBy = rawShopId
+    ? order.createdBy && typeof order.createdBy === 'object'
+      ? order.createdBy
+      : { email: resolvedShop?.email || 'operator@srmist.edu.in' }
+    : { email: 'Not assigned' };
 
   const mapped = {
     code: order.code || order.id || '-',
     department: foundDept ? { ...foundDept, _id: foundDept.id } : order.department,
     branch: foundBranch ? { ...foundBranch, _id: foundBranch.id } : order.branch,
-    shop: order.shop,
+    shop: resolvedShop,
+    createdBy: resolvedCreatedBy,
     items: normalizedItems,
     subtotal,
     discount: 0,
