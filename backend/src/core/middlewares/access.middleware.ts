@@ -60,6 +60,12 @@ export async function accessControl(req: AccessRequest, res: Response, next: Nex
         req.queryFilter.branch = req.branch;
         break;
       case 'department_admin':
+        if (!req.branch || !req.department) {
+          return sendResponse.forbidden(
+            res,
+            'Branch or department is not assigned to your account'
+          );
+        }
         req.queryFilter.branch = req.branch;
         req.queryFilter.department = req.department;
         break;
