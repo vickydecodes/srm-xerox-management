@@ -346,10 +346,31 @@ export const getAllBills = async (
     }
   }
 
-  return dynamicFilter(Bill, billFilterConfig, queries, {
+  const result = await dynamicFilter(Bill, billFilterConfig, queries, {
     visibility: getVisibility(role),
     rawQuery: Object.keys(rawQuery).length > 0 ? rawQuery : undefined,
   });
+
+  if (Array.isArray(result?.data) && result.data.length > 0) {
+    const billIds = result.data.map((b: any) => b._id || b.id).filter(Boolean);
+    if (billIds.length > 0) {
+      const allItems = await prisma.billItem.findMany({
+        where: { bill: { in: billIds } },
+      });
+      const itemsByBill = new Map<string, any[]>();
+      for (const item of allItems) {
+        const list = itemsByBill.get(item.bill) || [];
+        list.push(item);
+        itemsByBill.set(item.bill, list);
+      }
+      for (const b of result.data as any[]) {
+        const id = b._id || b.id;
+        b.items = itemsByBill.get(id) || [];
+      }
+    }
+  }
+
+  return result;
 };
 
 export const getBillById = async (id: string) => {
