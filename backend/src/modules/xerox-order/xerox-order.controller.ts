@@ -87,6 +87,13 @@ const controllers = {
     const branch = extractBranch(queries);
     delete queries.shop;
 
+    if (req.user?.role === 'department_admin') {
+      const deptId = typeof req.user.department === 'object'
+        ? (req.user.department?._id || req.user.department?.id)
+        : req.user.department;
+      queries.department = deptId || '__none__';
+    }
+
     const result = await service.getAllXeroxOrders(
       queries,
       {

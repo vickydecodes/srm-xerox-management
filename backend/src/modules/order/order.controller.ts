@@ -85,7 +85,7 @@ const controllers = {
   },
 
   getAllOrders: async (
-    req: Request,
+    req: AuthRequest,
     res: Response
   ) => {
     const queries = buildQuery(req);
@@ -94,6 +94,13 @@ const controllers = {
 
     // All orders go to all shops: do not filter out orders by shop
     delete queries.shop;
+
+    if (req.user?.role === 'department_admin') {
+      const deptId = typeof req.user.department === 'object'
+        ? (req.user.department?._id || req.user.department?.id)
+        : req.user.department;
+      queries.department = deptId || '__none__';
+    }
 
     const result = await service.getAllOrders(
       queries,
