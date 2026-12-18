@@ -47,6 +47,12 @@ export async function accessControl(req: AccessRequest, res: Response, next: Nex
       case 'super_admin':
         break;
       case 'shop_admin': {
+        if (!req.shop) {
+          return sendResponse.forbidden(
+            res,
+            'Shop is not assigned to your account'
+          );
+        }
         req.queryFilter.shop = req.shop;
         break;
       }
