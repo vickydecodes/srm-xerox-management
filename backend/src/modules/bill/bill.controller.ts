@@ -41,7 +41,12 @@ const controllers = {
 
     const createdBy = String(req.user.id ?? (req.user as any)._id);
 
-    const bill = await service.createBill(req.body, createdBy);
+    const payload = {
+      ...req.body,
+      shop: (req.body as any).shop || (req.user.shop ? String(req.user.shop) : undefined),
+    };
+
+    const bill = await service.createBill(payload, createdBy);
     return sendResponse.created(res, 'Bill', bill);
   },
 
