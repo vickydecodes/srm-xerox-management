@@ -1,4 +1,5 @@
 import Bill, { IBillItem } from '@db/models/bill.model.ts';
+import CreditPayment from '@db/models/credit.model.ts';
 import InventoryProduct from '@db/models/inventory-product.model.ts';
 import Service from '@db/models/service.model.ts';
 import Department from '@db/models/department.model.ts';
@@ -412,6 +413,16 @@ export const updateBill = async (id: string, data: UpdateBillPayload) => {
       if (oldBill.status !== 'PAID' && updated.status === 'PAID') {
         dept.outstandingCredit = Math.max(0, (dept.outstandingCredit || 0) - (updated.total || 0));
         await dept.save();
+
+        const billId = String((updated as any)._id || (updated as any).id || id);
+        await new CreditPayment({
+          amount: updated.total || 0,
+          paymentMethod: 'CASH',
+          remarks: `Cleared via Bill ${updated.code || billId}`,
+          department: String(updated.department),
+          paidBy: String((updated as any).createdBy || ''),
+          bills: [billId],
+        }).save();
       } else if (oldBill.status === 'PAID' && updated.status !== 'PAID') {
         dept.outstandingCredit = (dept.outstandingCredit || 0) + (updated.total || 0);
         await dept.save();
