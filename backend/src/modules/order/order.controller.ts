@@ -92,8 +92,15 @@ const controllers = {
 
     const branch = extractBranch(queries);
 
-    // All orders go to all shops: do not filter out orders by shop
-    delete queries.shop;
+    // All orders go to all shops except shop_admin, who only sees their assigned shop
+    if (req.user?.role === 'shop_admin') {
+      const shopId = typeof req.user.shop === 'object'
+        ? (req.user.shop?._id || req.user.shop?.id)
+        : req.user.shop;
+      queries.shop = shopId || '__none__';
+    } else {
+      delete queries.shop;
+    }
 
     if (req.user?.role === 'department_admin') {
       const deptId = typeof req.user.department === 'object'

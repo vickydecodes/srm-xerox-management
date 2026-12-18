@@ -88,7 +88,14 @@ const controllers = {
   ) => {
     const queries = buildQuery(req);
     const branch = extractBranch(queries);
-    delete queries.shop;
+    if (req.user?.role === 'shop_admin') {
+      const shopId = typeof req.user.shop === 'object'
+        ? (req.user.shop?._id || req.user.shop?.id)
+        : req.user.shop;
+      queries.shop = shopId || '__none__';
+    } else {
+      delete queries.shop;
+    }
 
     if (req.user?.role === 'department_admin') {
       const deptId = typeof req.user.department === 'object'
