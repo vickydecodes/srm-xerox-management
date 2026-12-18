@@ -15,26 +15,26 @@ export async function seedSuperAdmin() {
   const rows = await parseSheetRows(adminSheet);
 
   // Find the row where Role matches CHAIRMAN
-  const chairmanRow = rows.find((r) => {
+  const superAdminRow = rows.find((r) => {
     const role = getFieldValue(r, ['Role', 'Designation', 'Position']);
     return role.toUpperCase() === 'CHAIRMAN';
   });
 
-  if (!chairmanRow) {
+  if (!superAdminRow) {
     throw new Error("No user with role 'CHAIRMAN' found in ADMINISTRATION sheet!");
   }
 
-  const name = getFieldValue(chairmanRow, ['Name', 'Full Name', 'Employee Name']);
-  const login_id = getFieldValue(chairmanRow, ['Employee ID', 'Emp ID', 'LoginID', 'Login ID', 'ID']);
-  const email = getFieldValue(chairmanRow, ['Official Email', 'Email', 'Mail', 'Email ID']);
-  const phone = getFieldValue(chairmanRow, ['Phone', 'Mobile', 'Contact']) || '9999999999';
+  const name = getFieldValue(superAdminRow, ['Name', 'Full Name', 'Employee Name']);
+  const login_id = 'SUPERADMIN';
+  const email = getFieldValue(superAdminRow, ['Official Email', 'Email', 'Mail', 'Email ID']);
+  const phone = getFieldValue(superAdminRow, ['Phone', 'Mobile', 'Contact']) || '9999999999';
   const rawPassword = process.env.SUPER_ADMIN_PASSWORD || 'Admin@123';
 
   if (!email || !name) {
-    throw new Error(`Invalid Chairman record scraped: Name='${name}', Email='${email}', LoginID='${login_id}'`);
+    throw new Error(`Invalid SuperAdmin record scraped: Name='${name}', Email='${email}', LoginID='${login_id}'`);
   }
 
-  console.log(`📋 Scraped Chairman details:`);
+  console.log(`📋 Scraped SuperAdmin details:`);
   console.log(`   - Name:        ${name}`);
   console.log(`   - Employee ID: ${login_id}`);
   console.log(`   - Email:       ${email}`);
