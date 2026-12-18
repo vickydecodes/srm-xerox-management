@@ -57,6 +57,12 @@ export async function accessControl(req: AccessRequest, res: Response, next: Nex
         break;
       case 'branch_admin':
       case 'manager':
+        if (!req.branch) {
+          return sendResponse.forbidden(
+            res,
+            'Branch is not assigned to your account'
+          );
+        }
         req.queryFilter.branch = req.branch;
         break;
       case 'department_admin':
