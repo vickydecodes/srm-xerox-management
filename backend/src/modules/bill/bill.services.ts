@@ -345,6 +345,16 @@ export const getAllBills = async (
         paymentMethod: 'CREDIT',
       };
     }
+  } else if (role === 'shop_admin') {
+    let userShop = ctx?.shop;
+    if (!userShop && ctx?.id) {
+      const dbUser = await User.findById(ctx.id);
+      if (dbUser?.shop) userShop = dbUser.shop.toString();
+    }
+    rawQuery = {
+      ...rawQuery,
+      shop: userShop || '__NONE__',
+    };
   }
 
   const result = await dynamicFilter(Bill, billFilterConfig, queries, {
