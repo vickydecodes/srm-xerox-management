@@ -120,7 +120,7 @@ const controllers = {
   },
 
   getEventOrderById: async (
-    req: Request,
+    req: AuthRequest,
     res: Response
   ) => {
     const id = req.params.id as string;
@@ -128,6 +128,13 @@ const controllers = {
 
     if (!order) {
       return sendResponse.notFound(res, 'EventOrder');
+    }
+
+    if (req.user?.role === 'branch_admin' || req.user?.role === 'manager') {
+      const orderBranch = typeof order.branch === 'object' ? (order.branch as any)?._id || (order.branch as any)?.id : order.branch;
+      if (String(orderBranch) !== String(req.user.branch)) {
+        return sendResponse.forbidden(res, 'You cannot access orders from another branch');
+      }
     }
 
     return sendResponse.success(
@@ -244,6 +251,17 @@ const controllers = {
     res: Response
   ) => {
     const id = req.params.id as string;
+    if (req.user?.role === 'branch_admin' || req.user?.role === 'manager') {
+      const existing = await service.getEventOrderById(id);
+      if (!existing) {
+        return sendResponse.notFound(res, 'EventOrder');
+      }
+      const orderBranch = typeof existing.branch === 'object' ? (existing.branch as any)?._id || (existing.branch as any)?.id : existing.branch;
+      if (String(orderBranch) !== String(req.user.branch)) {
+        return sendResponse.forbidden(res, 'You cannot approve orders from another branch');
+      }
+    }
+
     const order = await service.branchApproveEventOrder(
       id,
       req.user!.id,
