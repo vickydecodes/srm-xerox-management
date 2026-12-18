@@ -401,6 +401,24 @@ export const updateBill = async (id: string, data: UpdateBillPayload) => {
 
   const updated = await Bill.findByIdAndUpdate(id, data, UPDATE_OPTIONS);
   if (!updated) return null;
+
+  if (
+    updated.paymentMethod === 'CREDIT' &&
+    updated.department &&
+    oldBill.status !== updated.status
+  ) {
+    const dept = await Department.findById(updated.department);
+    if (dept) {
+      if (oldBill.status !== 'PAID' && updated.status === 'PAID') {
+        dept.outstandingCredit = Math.max(0, (dept.outstandingCredit || 0) - (updated.total || 0));
+        await dept.save();
+      } else if (oldBill.status === 'PAID' && updated.status !== 'PAID') {
+        dept.outstandingCredit = (dept.outstandingCredit || 0) + (updated.total || 0);
+        await dept.save();
+      }
+    }
+  }
+
   return enhanceBill(updated);
 };
 
