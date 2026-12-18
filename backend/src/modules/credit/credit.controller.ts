@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AccessRequest } from '@core/middlewares/access.middleware.ts';
 
 
 import { AuthRequest } from '@core/middlewares/auth.middleware.ts';
@@ -39,13 +40,14 @@ const controllers = {
 
 
   getAllCreditPayments: async (
-    req: Request,
+    req: AccessRequest,
     res: Response
   ) => {
     const queries = buildQuery(req);
 
     const result = await service.getAllCreditPayments(
-      queries
+      queries,
+      req.user
     );
 
     return sendResponse.paginated(

@@ -1,4 +1,5 @@
 import CreditPayment from '@db/models/credit.model.ts';
+import Department from '@db/models/department.model.ts';
 import { dynamicFilter } from '@core/constants/dynamicfilter.constant.ts';
 
 import {
@@ -31,12 +32,30 @@ export const createCreditPayment = async (
 
 
 export const getAllCreditPayments = async (
-  queries: Record<string, unknown>
+  queries: Record<string, unknown>,
+  user?: { role?: string; branch?: string; department?: string }
 ) => {
+  let rawQuery: Record<string, any> | undefined;
+
+  if (user?.role === 'branch_admin' || user?.role === 'manager') {
+    const branchId = typeof user.branch === 'object' ? (user.branch as any)?._id || (user.branch as any)?.id : user.branch;
+    if (branchId) {
+      const depts = await Department.find({ branch: branchId });
+      const deptIds = depts.map((d: any) => (d._id || d.id).toString());
+      rawQuery = { department: { in: deptIds.length > 0 ? deptIds : ['__NONE__'] } };
+    } else {
+      rawQuery = { department: '__NONE__' };
+    }
+  } else if (user?.role === 'department_admin') {
+    const deptId = typeof user.department === 'object' ? (user.department as any)?._id || (user.department as any)?.id : user.department;
+    rawQuery = { department: deptId || '__NONE__' };
+  }
+
   return dynamicFilter(
     CreditPayment,
     creditPaymentFilterConfig,
-    queries
+    queries,
+    rawQuery ? { rawQuery } : undefined
   );
 };
 
