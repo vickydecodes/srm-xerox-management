@@ -53,22 +53,7 @@ export const branchAdminRoutes = {
             element: <DepartmentAdmin />,
             icon: <IconUser className="h-5 w-5 shrink-0" />
         },
-        {
-              path: "/branch_admin/changepassword",
-              label: "Change Password",
-              title: "Change Password",
-              description: "Update your administrator password",
-              element: <ChangePassword />,
-              icon: <IconKey className="h-5 w-5 shrink-0" />,
-            },
-            {
-              path: "/branch_admin/profile",
-              label: "Profile",
-              title: "User Profile",
-              description: "View and manage your profile details",
-              element: <Profile />,
-              icon: <IconUser className="h-5 w-5 shrink-0" />,
-            },
+        
             {
               path: "/branch_admin/event-order",
               label: "Event Orders",
@@ -117,6 +102,22 @@ export const branchAdminRoutes = {
               description: "View, manage, and track all branch bills and invoices.",
               icon: <IconReceipt className="h-5 w-5 shrink-0" />,
               element: <Bill />,
+            },
+            {
+              path: "/branch_admin/changepassword",
+              label: "Change Password",
+              title: "Change Password",
+              description: "Update your administrator password",
+              element: <ChangePassword />,
+              icon: <IconKey className="h-5 w-5 shrink-0" />,
+            },
+            {
+              path: "/branch_admin/profile",
+              label: "Profile",
+              title: "User Profile",
+              description: "View and manage your profile details",
+              element: <Profile />,
+              icon: <IconUser className="h-5 w-5 shrink-0" />,
             },
     ],
     logout: {
