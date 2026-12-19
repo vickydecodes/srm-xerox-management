@@ -155,8 +155,8 @@ describe("Route configs (shape)", () => {
     );
   });
 
-  it("shop admin routes include inventory for low-stock editing", () => {
-    expect(shopAdminRoutes.routes.map((route) => route.path)).toContain(
+  it("shop admin routes do not include inventory", () => {
+    expect(shopAdminRoutes.routes.map((route) => route.path)).not.toContain(
       "/shop_admin/inventory",
     );
   });
