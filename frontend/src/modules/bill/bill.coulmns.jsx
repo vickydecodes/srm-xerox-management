@@ -54,12 +54,16 @@ export const useBillColumns = (bills) => {
     },
     {
       accessorKey: 'items',
-      header: () => Hint('Items', 'Number of items in this bill'),
-      cell: ({ row }) => (
-        <span className="text-muted-foreground">
-          {(row.getValue('items') || []).length} item(s)
-        </span>
-      ),
+      header: () => Hint('Items', 'Total quantity of items in this bill'),
+      cell: ({ row }) => {
+        const items = row.getValue('items') || [];
+        const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+        return (
+          <span className="text-muted-foreground">
+            {totalQty} qty ({items.length} {items.length === 1 ? 'item' : 'items'})
+          </span>
+        );
+      },
     },
     {
       accessorKey: 'total',

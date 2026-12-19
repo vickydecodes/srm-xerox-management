@@ -226,17 +226,20 @@ export class BillModel {
     
     let itemsUpdate = {};
     if (updateData.items) {
+      const mappedItems = updateData.items.map((i: any) => ({
+        type: i.type,
+        item: i.item.toString(),
+        name: i.name,
+        quantity: i.quantity,
+        price: i.price,
+        total: i.quantity * i.price
+      }));
+      updateData.subtotal = mappedItems.reduce((sum: number, i: any) => sum + (i.total || 0), 0);
+      updateData.total = updateData.subtotal - (updateData.discount || 0) + (updateData.tax || 0);
       itemsUpdate = {
         items: {
           deleteMany: {},
-          create: updateData.items.map((i: any) => ({
-            type: i.type,
-            item: i.item.toString(),
-            name: i.name,
-            quantity: i.quantity,
-            price: i.price,
-            total: i.quantity * i.price
-          }))
+          create: mappedItems
         }
       };
       delete updateData.items;
