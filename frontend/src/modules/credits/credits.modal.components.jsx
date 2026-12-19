@@ -40,6 +40,8 @@ export const Create = ({ closeModal, exported }) => {
   const { openModal } = useUI();
   const { user } = exported || {};
   const [departments, setDepartments] = useState([]);
+  const [selectedBranchId, setSelectedBranchId] = useState("");
+  const [openBranchPopover, setOpenBranchPopover] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState("");
   const [openDeptPopover, setOpenDeptPopover] = useState(false);
 
@@ -53,6 +55,7 @@ export const Create = ({ closeModal, exported }) => {
   const [submitting, setSubmitting] = useState(false);
 
   const isDeptAdmin = user?.role === "department_admin";
+  const isShopOrSuper = user?.role === "shop_admin" || user?.role === "super_admin";
   const userDeptId = user?.department?._id || user?.department;
 
   const { createPreset } = useLoader();
@@ -67,12 +70,37 @@ export const Create = ({ closeModal, exported }) => {
   const allDepts = useDepartmentStore((s) => s.list);
   const loadingDepts = useDepartmentStore((s) => s.loading.getAll);
 
-  // Filter departments depending on role
+  const branches = useMemo(() => {
+    const map = new Map();
+    for (const d of allDepts) {
+      const b = d.branch;
+      const bId = typeof b === "object" ? (b?._id || b?.id) : b;
+      if (!bId) continue;
+      if (!map.has(String(bId))) {
+        map.set(String(bId), {
+          _id: String(bId),
+          name: typeof b === "object" ? (b.name || String(bId)) : String(bId),
+          code: typeof b === "object" ? (b.code || "") : "",
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [allDepts]);
+
+  const selectedBranchDetails = useMemo(
+    () => branches.find((b) => String(b._id) === String(selectedBranchId)),
+    [branches, selectedBranchId]
+  );
+
+  // Filter departments depending on role (and selected branch for shop_admin / super_admin)
   useEffect(() => {
     if (allDepts.length > 0) {
       const filtered = allDepts.filter((d) => {
-        if (user?.role === "shop_admin") return true;
-        if (user?.role === "super_admin") return true;
+        if (isShopOrSuper) {
+          if (!selectedBranchId) return false;
+          const dBranch = d.branch?._id || d.branch;
+          return String(dBranch) === String(selectedBranchId);
+        }
         if (user?.role === "branch_admin" || user?.role === "manager") {
           const uBranch = user.branch?._id || user.branch;
           const dBranch = d.branch?._id || d.branch;
@@ -88,7 +116,7 @@ export const Create = ({ closeModal, exported }) => {
         setSelectedDeptId(String(filtered[0]._id));
       }
     }
-  }, [allDepts, user, isDeptAdmin, userDeptId]);
+  }, [allDepts, user, isDeptAdmin, isShopOrSuper, selectedBranchId, userDeptId]);
 
   // Load unpaid bills when department changes
   useEffect(() => {
@@ -232,6 +260,75 @@ export const Create = ({ closeModal, exported }) => {
       </DialogHeader>
 
       <form onSubmit={handleSubmit} className="my-4 space-y-4">
+        {/* Branch Selection (for shop_admin / super_admin) */}
+        {isShopOrSuper && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              Branch
+            </label>
+            {loadingDepts ? (
+              <div className="h-10 flex items-center px-3 border rounded-md text-xs animate-pulse text-muted-foreground">
+                Loading branches...
+              </div>
+            ) : (
+              <Popover open={openBranchPopover} onOpenChange={setOpenBranchPopover}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={openBranchPopover}
+                    className="w-full justify-between bg-background text-left font-normal h-10 px-3 border rounded-md text-sm text-muted-foreground"
+                  >
+                    <span className="truncate text-foreground">
+                      {selectedBranchId && selectedBranchDetails
+                        ? `${selectedBranchDetails.name}${selectedBranchDetails.code ? ` (${selectedBranchDetails.code})` : ""}`
+                        : "Select branch..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search branch by name or code..." />
+                    <CommandList className="max-h-[300px]">
+                      <CommandEmpty>No branches found.</CommandEmpty>
+                      <CommandGroup>
+                        {branches.map((b) => (
+                          <CommandItem
+                            key={b._id}
+                            value={`${b.name} ${b.code} ${b._id}`.toLowerCase()}
+                            onSelect={() => {
+                              setSelectedBranchId(b._id);
+                              setSelectedDeptId("");
+                              setOpenBranchPopover(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4 shrink-0",
+                                String(selectedBranchId) === String(b._id) ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                            <div className="flex flex-col flex-1 min-w-0">
+                              <span className="font-semibold text-xs truncate">{b.name}</span>
+                              {b.code && (
+                                <span className="text-2xs text-muted-foreground truncate">
+                                  Code: {b.code}
+                                </span>
+                              )}
+                            </div>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            )}
+          </div>
+        )}
+
         {/* Department Selection */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
