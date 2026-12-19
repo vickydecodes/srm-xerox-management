@@ -36,7 +36,7 @@ const RETRIEVE = {
 const toObjectId = (value?: any) => { return value ? value.toString() : null; };
 
 const getVisibility = (role?: Role) =>
-  role === ROLE.SUPER_ADMIN
+  role === ROLE.SUPER_ADMIN || role === 'branch_admin'
     ? 'all'
     : 'active-only';
 

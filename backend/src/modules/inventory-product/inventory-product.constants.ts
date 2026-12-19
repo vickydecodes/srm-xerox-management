@@ -30,6 +30,6 @@ export const extractBranch = (
 export const toObjectId = (id: any) => id ? id.toString() : null;;
 
 export const getVisibility = (role?: Role) =>
-    role === ROLE.SUPER_ADMIN || role === ROLE.STAFF || role === ROLE.SHOP_ADMIN
+    role === ROLE.SUPER_ADMIN || role === 'staff' || role === 'shop_admin'
         ? "all"
         : "active-only";

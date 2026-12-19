@@ -128,7 +128,7 @@ export const useDepartmentColumns = (departments) => {
 
               <DropdownMenuItem
                 variant="destructive"
-                onClick={() => departments.openDelete(dept._id)}
+                onClick={() => departments.openDelete(dept)}
               >
                 Delete
               </DropdownMenuItem>
