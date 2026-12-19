@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -121,7 +122,51 @@ export function BillForm({
     }
   };
 
+  const getItemMaxQty = (row) => {
+    if (!row) return undefined;
+    if (row.type === "InventoryProduct") {
+      const ip = inventoryProducts.find((p) => String(p._id) === String(row.item));
+      if (ip) return ip.quantity;
+    } else if (row.type === "Service") {
+      const svc = services.find((s) => String(s._id) === String(row.item));
+      if (Array.isArray(svc?.materials) && svc.materials.length > 0) {
+        const limits = svc.materials
+          .map((m) => {
+            const mId =
+              typeof m.product === "object"
+                ? m.product?._id || m.product?.id
+                : m.product;
+            const ip = inventoryProducts.find(
+              (p) =>
+                String(p._id) === String(mId) ||
+                String(p.product?._id || p.product) === String(mId),
+            );
+            if (!ip) return undefined;
+            const perUnit = Number(m.quantity) || 1;
+            return Math.floor(ip.quantity / perUnit);
+          })
+          .filter((v) => v !== undefined);
+        if (limits.length > 0) return Math.min(...limits);
+      }
+    }
+    return row.maxStock !== undefined && row.maxStock !== null ? Number(row.maxStock) : undefined;
+  };
+
   const submit = (data) => {
+    const watchedItems = watch("items") || [];
+    for (let idx = 0; idx < (data.items || []).length; idx++) {
+      const item = data.items[idx];
+      const limit = getItemMaxQty({
+        ...item,
+        maxStock: item.maxStock ?? watchedItems[idx]?.maxStock,
+      });
+      if (limit !== undefined && Number(item.quantity) > limit) {
+        toast.error(
+          `Insufficient stock for ${item.name || "item"}. Available: ${limit}, Requested: ${item.quantity}`
+        );
+        return;
+      }
+    }
     console.log("Submit called with data:", data);
     onSubmit?.(data);
     reset(defaultBillValues);
@@ -214,6 +259,7 @@ export function BillForm({
                         quantity: 1,
                         price: selectedItem.price,
                         variant: selectedItem.variant,
+                        maxStock: selectedItem.quantity ?? undefined,
                       });
                     }
                   }}
@@ -249,13 +295,11 @@ export function BillForm({
                   watch(`items.${index}.type`) || "InventoryProduct";
                 const currentItem = watch(`items.${index}.item`);
                 const currentVariant = watch(`items.${index}.variant`);
-                const selectedIp =
-                  currentType === "InventoryProduct"
-                    ? inventoryProducts.find(
-                        (p) => String(p._id) === currentItem,
-                      )
-                    : null;
-                const maxQty = selectedIp ? selectedIp.quantity : undefined;
+                const maxQty = getItemMaxQty({
+                  type: currentType,
+                  item: currentItem,
+                  maxStock: watch(`items.${index}.maxStock`),
+                });
 
                 return (
                   <div key={field.id} className="space-y-4">
@@ -306,6 +350,11 @@ export function BillForm({
                               <div className="text-[10px] text-muted-foreground mt-1 font-medium bg-secondary/40 py-0.5 px-1.5 rounded w-max">
                                 Stock: {maxQty}
                               </div>
+                            )}
+                            {maxQty !== undefined && Number(qtyField.value) > maxQty && (
+                              <p className="text-[11px] text-destructive font-medium mt-1">
+                                Exceeds available stock ({maxQty})
+                              </p>
                             )}
                             <FormMessage />
                           </FormItem>

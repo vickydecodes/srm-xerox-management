@@ -142,11 +142,11 @@ export function BillingItemSearchCombobox({
                         {showTypeBadge && (
                           <>
                             {item.type === 'InventoryProduct' ? 'Product' : 'Service'}
-                            {(showPrice || (showStock && item.type === 'InventoryProduct')) && ' • '}
+                            {(showPrice || (showStock && (item.type === 'InventoryProduct' || (item.quantity !== null && item.quantity !== undefined)))) && ' • '}
                           </>
                         )}
                         {showPrice && <>₹{item.price}</>}
-                        {showStock && item.type === 'InventoryProduct' && (
+                        {showStock && (item.type === 'InventoryProduct' || (item.quantity !== null && item.quantity !== undefined)) && (
                           <>{showPrice && ' • '}Stock: {item.quantity ?? 0}</>
                         )}
                       </span>

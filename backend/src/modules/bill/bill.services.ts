@@ -30,11 +30,23 @@ export const adjustStockForBill = async (
 
   const serviceMap = new Map<string, any>();
   if (serviceIds.size > 0) {
-    const services = await Service.find({ id: { in: Array.from(serviceIds) } });
+    const services = await prisma.service.findMany({
+      where: { id: { in: Array.from(serviceIds) } },
+    });
     for (const s of services) {
-      serviceMap.set(s._id.toString(), s);
+      serviceMap.set(s.id.toString(), s);
     }
   }
+
+  const resolveMaterialInventoryId = async (rawId: any): Promise<string | null> => {
+    const idStr = typeof rawId === 'object' ? (rawId?._id || rawId?.id) : rawId;
+    if (!idStr) return null;
+    const ip = await prisma.inventoryProduct.findFirst({
+      where: { OR: [{ id: String(idStr) }, { product: String(idStr) }] },
+      select: { id: true },
+    });
+    return ip ? ip.id : String(idStr);
+  };
 
   const oldMap = new Map<string, number>();
   for (const item of oldItems) {
@@ -44,10 +56,11 @@ export const adjustStockForBill = async (
     } else if (item.type === 'Service') {
       const idStr = item.item.toString();
       const svc = serviceMap.get(idStr);
-      if (svc && svc.materials) {
-        for (const m of svc.materials) {
-          const mIdStr = m.product.toString();
-          const totalQty = item.quantity * m.quantity;
+      if (svc && Array.isArray(svc.materials)) {
+        for (const m of svc.materials as any[]) {
+          const mIdStr = await resolveMaterialInventoryId(m.product);
+          if (!mIdStr) continue;
+          const totalQty = item.quantity * (Number(m.quantity) || 1);
           oldMap.set(mIdStr, (oldMap.get(mIdStr) || 0) + totalQty);
         }
       }
@@ -62,10 +75,11 @@ export const adjustStockForBill = async (
     } else if (item.type === 'Service') {
       const idStr = item.item.toString();
       const svc = serviceMap.get(idStr);
-      if (svc && svc.materials) {
-        for (const m of svc.materials) {
-          const mIdStr = m.product.toString();
-          const totalQty = item.quantity * m.quantity;
+      if (svc && Array.isArray(svc.materials)) {
+        for (const m of svc.materials as any[]) {
+          const mIdStr = await resolveMaterialInventoryId(m.product);
+          if (!mIdStr) continue;
+          const totalQty = item.quantity * (Number(m.quantity) || 1);
           newMap.set(mIdStr, (newMap.get(mIdStr) || 0) + totalQty);
         }
       }

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import prisma from '@config/prisma.config.js';
 import { multiModelDynamicFilter, MultiModelSearchConfig } from '@core/constants/multimodelfilter.constant.ts';
 import InventoryProduct from '@db/models/inventory-product.model.ts';
 import Service from '@db/models/service.model.ts';
@@ -99,7 +100,7 @@ export const searchProducts = async (
       model: Service,
       config: strictServiceFilterConfig,
       type: 'Service',
-      mapFn: (s: any) => {
+      mapFn: async (s: any) => {
         const rawSizes: any[] = Array.isArray(s.sizes) ? s.sizes : [];
         const normalizedSizes = rawSizes.map((sz: any) => {
           if (typeof sz === 'string') {
@@ -110,13 +111,35 @@ export const searchProducts = async (
             price: Number(sz?.price) || 0,
           };
         });
+
+        let computedQty: number | null = null;
+        if (Array.isArray(s.materials) && s.materials.length > 0) {
+          const limits: number[] = [];
+          for (const m of s.materials as any[]) {
+            const rawId = typeof m?.product === 'object' ? (m.product?._id || m.product?.id) : m?.product;
+            if (!rawId) continue;
+            const ip = await prisma.inventoryProduct.findFirst({
+              where: {
+                OR: [{ id: String(rawId) }, { product: String(rawId) }],
+                ...(extraParams.shop ? { shop: String(extraParams.shop) } : {}),
+              },
+              select: { quantity: true },
+            });
+            const perUnit = Number(m?.quantity) || 1;
+            limits.push(Math.floor((ip?.quantity ?? 0) / perUnit));
+          }
+          if (limits.length > 0) {
+            computedQty = Math.min(...limits);
+          }
+        }
+
         return {
           _id: s.id || s._id,
           type: 'Service',
           name: s.name,
           price: s.price,
           variant: null,
-          quantity: null,
+          quantity: computedQty,
           inventory: null,
           code: s.code || '',
           isWorkOrder: s.isWorkOrder ?? false,
