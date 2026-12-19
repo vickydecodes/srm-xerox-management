@@ -69,19 +69,6 @@ export const staffRoutes = {
     //   element: <Bill />,
     // },
     {
-      path: "/staff/order",
-      label: "Orders",
-      title: "Staff Orders",
-      description: "View and fulfill approved department Event and Xerox printing orders",
-      element: (
-        <OrdersPage
-          title="Orders"
-          description="View and fulfill approved department Event and Xerox printing orders"
-        />
-      ),
-      icon: <IconClipboardList className="h-5 w-5 shrink-0" />,
-    },
-    {
       path: "/staff/event-order",
       label: "Event Orders",
       title: "Event Orders",
