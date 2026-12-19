@@ -57,14 +57,6 @@ export const shopAdminRoutes = {
       element: <Bill />,
     },
     {
-      path: "/shop_admin/inventory",
-      label: "Inventory",
-      title: "Inventory Management",
-      description: "Manage inventory items, stock levels, and product availability.",
-      icon: <IconPackages className="h-5 w-5 shrink-0" />,
-      element: <InventoryProduct />,
-    },
-    {
       path: "/shop_admin/order",
       label: "Orders",
       title: "Shop Orders",

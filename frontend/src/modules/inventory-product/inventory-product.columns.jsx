@@ -75,32 +75,37 @@ export const useInventoryProductColumns = (inventoryProducts) => {
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() =>
-                  inventoryProducts.openDelete(
-                    inventoryProduct._id,
-                    inventoryProduct.product?.name,
-                  )
-                }
-              >
-                Delete
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() =>
-                  inventoryProducts.openErase(inventoryProduct._id)
-                }
-              >
-                Erase Permanently
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  inventoryProducts.openRetrieve(inventoryProduct._id)
-                }
-              >
-                Retrieve
-              </DropdownMenuItem>
+              {!inventoryProduct.deleted ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() =>
+                    inventoryProducts.openDelete(
+                      inventoryProduct._id,
+                      inventoryProduct.product?.name,
+                    )
+                  }
+                >
+                  Soft Delete
+                </DropdownMenuItem>
+              ) : (
+                <>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      inventoryProducts.openRetrieve(inventoryProduct._id)
+                    }
+                  >
+                    Retrieve
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() =>
+                      inventoryProducts.openErase(inventoryProduct._id)
+                    }
+                  >
+                    Erase Permanently
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         );

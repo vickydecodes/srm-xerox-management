@@ -127,7 +127,7 @@ export const createCrud = ({ entity, urls, store, getRole }) => {
         if (DELETE_KEYS.includes(key)) {
           const role = getRole?.();
 
-          if (role !== 'super_admin') {
+          if (role !== 'super_admin' && role !== 'shop_admin' && role !== 'staff') {
             store.remove(args[0]);
           } else {
             store.update(args[0], { deleted: true, active: false });

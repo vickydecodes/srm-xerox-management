@@ -3,9 +3,7 @@ import { IInventoryProduct } from '@db/models/inventory-product.model.ts';
 
 export const inventoryProductFilterConfig: FilterConfig<IInventoryProduct> = {
     table: 'InventoryProduct',
-    searchable: [
-        "inventory.name"
-    ],
+    searchable: [],
     searchableRefs: [
         { field: 'product', delegate: 'product', matchOn: 'name' }
     ],

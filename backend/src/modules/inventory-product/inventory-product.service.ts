@@ -29,6 +29,16 @@ export const createInventoryProduct = async (data: CreateInventoryProductPayload
     inventoryId = defaultInventory._id.toString();
   }
 
+  const existing = await InventoryProduct.findOne({
+    inventory: inventoryId,
+    product: data.product,
+    variant: data.variant || null,
+    deleted: false,
+  });
+  if (existing) {
+    throw new Error('This product already exists in inventory. Please edit the existing item instead.');
+  }
+
   const inventoryProduct = await new InventoryProduct({
     ...data,
     inventory: inventoryId,
