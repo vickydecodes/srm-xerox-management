@@ -28,8 +28,11 @@ def _cookie_kwargs(max_age: int | None = None) -> dict:
     return opts
 
 
+LOGIN_RATE_LIMIT = "15/15minutes" if settings.NODE_ENV.lower() == "production" else "500/15minutes"
+
+
 @router.post("/login")
-@limiter.limit("15/15minutes")
+@limiter.limit(LOGIN_RATE_LIMIT)
 async def login(
     request: Request,
     response: Response,

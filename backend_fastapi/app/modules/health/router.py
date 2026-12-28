@@ -6,6 +6,11 @@ from app.config.database import get_db
 router = APIRouter(tags=["Health"])
 
 
+@router.get("/")
+async def root():
+    return {"status": "ok", "message": "API is running"}
+
+
 @router.get("/health")
 async def health_check():
     return {"status": "ok"}

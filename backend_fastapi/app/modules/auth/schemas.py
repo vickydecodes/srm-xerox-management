@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 
 class LoginRequest(BaseModel):
-    login_id: str = Field(min_length=2)
+    login_id: str = Field(min_length=3)
     password: str = Field(min_length=1)
     rememberMe: bool = False
 

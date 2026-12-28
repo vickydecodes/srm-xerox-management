@@ -26,15 +26,15 @@ def decode_access_token(token: str) -> dict[str, Any]:
 
 
 def _extract_token(request: Request) -> str | None:
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        return auth_header.split(" ", 1)[1].strip()
     cookie_token = request.cookies.get("access_token")
     if cookie_token:
         return cookie_token
     query_token = request.query_params.get("token")
     if query_token:
         return query_token
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        return auth_header.split(" ", 1)[1].strip()
     return None
 
 

@@ -118,7 +118,7 @@ async def get_all_bills(
         created_by=createdBy,
         deleted=deleted,
     )
-    return send_paginated(result["data"], result["total"], result["page"], result["limit"])
+    return send_paginated("bill", result["data"], result["total"], result["page"], result["limit"])
 
 
 @router.get("/department/{dept_id}/report/pdf")
@@ -191,7 +191,7 @@ async def get_bills_by_department(
 ):
     await _ensure_dept_access(db, current_user, dept_id)
     result = await service.get_bills_by_department(db, dept_id, current_user.get("role"))
-    return send_paginated(result["data"], result["total"], result["page"], result["limit"])
+    return send_paginated("bill", result["data"], result["total"], result["page"], result["limit"])
 
 
 @router.get("/{bill_id}/pdf")

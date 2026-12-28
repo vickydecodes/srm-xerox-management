@@ -46,7 +46,7 @@ async def get_all_credit_payments(
         payment_method=paymentMethod,
         paid_by=paidBy,
     )
-    return send_paginated(result["data"], result["total"], result["page"], result["limit"])
+    return send_paginated("credit payment", result["data"], result["total"], result["page"], result["limit"])
 
 
 @router.get("/{cp_id}")

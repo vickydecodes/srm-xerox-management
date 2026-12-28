@@ -162,6 +162,7 @@ def build_order_router(
             deleted=deleted,
         )
         return send_paginated(
+            "order",
             result["data"],
             result["total"],
             result["page"],

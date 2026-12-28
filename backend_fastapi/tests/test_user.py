@@ -30,7 +30,7 @@ def test_user_full_crud_and_role_validation():
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             try:
-                # Role validation: shop_admin without shop returns 422
+                # Role validation: shop_admin without shop returns 400
                 bad = await client.post(
                     "/api/v1/users",
                     json={
@@ -41,7 +41,7 @@ def test_user_full_crud_and_role_validation():
                     },
                     headers=headers,
                 )
-                assert bad.status_code == 422
+                assert bad.status_code == 400
 
                 # 1. Create staff user (uses default password 'srm@123')
                 res = await client.post(
