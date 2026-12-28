@@ -12,7 +12,7 @@ function pushToast(message, severity = 'info', options = {}) {
 }
 
 /**
- * Drop-in replacement for `sonner`'s `toast` helper backed by MUI Snackbar + Alert.
+ * Global notification helper and provider backed by MUI Snackbar + Alert.
  */
 export const notify = Object.assign(
   (message, options) => pushToast(message, 'info', options),

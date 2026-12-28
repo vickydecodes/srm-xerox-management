@@ -39,8 +39,8 @@ import { apiurls } from '@/core/api/api.urls';
 // Shared mocks — every module hook touches these at call time.
 // Mocked once here so the contract test never makes real network/toast calls.
 // ---------------------------------------------------------------------------
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/core/errors/error.handler', () => ({

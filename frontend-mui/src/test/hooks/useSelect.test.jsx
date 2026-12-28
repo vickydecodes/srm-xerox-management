@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useSelectItems } from '@/core/hooks/useSelect';
+import { useMuiSelectItems } from '@/core/hooks/useSelect';
 
-describe('useSelectItems', () => {
+describe('useMuiSelectItems', () => {
   it('returns empty placeholder item when list is empty', () => {
     const { result } = renderHook(() =>
-      useSelectItems([], { emptyText: 'Nothing here' })
+      useMuiSelectItems([], { emptyText: 'Nothing here' })
     );
     expect(result.current.hasItems).toBe(false);
     expect(result.current.disabled).toBe(true);
@@ -19,7 +19,7 @@ describe('useSelectItems', () => {
       { _id: 'p2', name: 'Toner' },
     ];
     const { result } = renderHook(() =>
-      useSelectItems(products, { placeholder: 'Pick product' })
+      useMuiSelectItems(products, { placeholder: 'Pick product' })
     );
     expect(result.current.hasItems).toBe(true);
     expect(result.current.disabled).toBe(false);

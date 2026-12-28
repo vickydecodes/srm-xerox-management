@@ -14,7 +14,7 @@ import Department from '@/pages/department/department';
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: ({
     data,
     loading,

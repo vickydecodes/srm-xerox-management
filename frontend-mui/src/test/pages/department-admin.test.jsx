@@ -14,7 +14,7 @@ import DepartmentAdmin from '@/pages/department-admin/department-admin';
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: ({
     data,
     loading,

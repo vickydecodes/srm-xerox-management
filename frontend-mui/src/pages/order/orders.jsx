@@ -1,46 +1,55 @@
-import { useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { IconCalendarEvent, IconPrinter } from "@tabler/icons-react";
-import EventOrderPage from "@/pages/event-order/event-order";
-import XeroxOrderPage from "@/pages/xerox-order/xerox-order";
+import { useSearchParams } from 'react-router-dom';
+import { Box, Stack, Tab, Tabs, Typography } from '@mui/material';
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
+import EventOrderPage from '@/pages/event-order/event-order';
+import XeroxOrderPage from '@/pages/xerox-order/xerox-order';
 
 export default function OrdersPage({
-  title = "Orders",
-  description = "View, track, and manage all Event and Xerox printing orders.",
+  title = 'Orders',
+  description = 'View, track, and manage all Event and Xerox printing orders.',
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get("tab");
-  const currentTab = rawTab === "xerox" ? "xerox" : "event";
+  const rawTab = searchParams.get('tab');
+  const currentTab = rawTab === 'xerox' ? 'xerox' : 'event';
 
-  const handleTabChange = (val) => {
+  const handleTabChange = (_, val) => {
     setSearchParams({ tab: val });
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h5" component="h1" fontWeight={700}>
+          {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {description}
+        </Typography>
+      </Box>
 
-      <Tabs value={currentTab} onValueChange={handleTabChange} className="space-y-4">
-        <TabsList className="grid w-full max-w-xs grid-cols-2">
-          <TabsTrigger value="event" className="flex items-center gap-2">
-            <IconCalendarEvent className="size-4" /> Event Orders
-          </TabsTrigger>
-          <TabsTrigger value="xerox" className="flex items-center gap-2">
-            <IconPrinter className="size-4" /> Xerox Orders
-          </TabsTrigger>
-        </TabsList>
+      <Box>
+        <Tabs
+          value={currentTab}
+          onChange={handleTabChange}
+          sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
+        >
+          <Tab
+            value="event"
+            icon={<EventOutlinedIcon fontSize="small" />}
+            iconPosition="start"
+            label="Event Orders"
+          />
+          <Tab
+            value="xerox"
+            icon={<PrintOutlinedIcon fontSize="small" />}
+            iconPosition="start"
+            label="Xerox Orders"
+          />
+        </Tabs>
 
-        <TabsContent value="event" className="space-y-4">
-          <EventOrderPage />
-        </TabsContent>
-
-        <TabsContent value="xerox" className="space-y-4">
-          <XeroxOrderPage />
-        </TabsContent>
-      </Tabs>
-    </div>
+        {currentTab === 'event' ? <EventOrderPage /> : <XeroxOrderPage />}
+      </Box>
+    </Stack>
   );
 }

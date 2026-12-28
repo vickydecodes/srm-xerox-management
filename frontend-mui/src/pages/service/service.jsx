@@ -1,4 +1,4 @@
-import DataTable from "@/components/ui/datatable";
+import DataTable from "@/components/common/datatable";
 import { useApi } from "@/core/contexts/api.context";
 import { useLoader } from "@/core/hooks/useLoader";
 import { createbtn } from "@/core/utils/datatable.helper.util";

@@ -15,7 +15,7 @@ import BranchAdmin from '@/pages/branch-admin/branch-admin';
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: ({ data, loading, create, filters = [], reset, onPaginationChange, onSortChange }) => (
     <div data-testid="datatable-mock">
       <span data-testid="row-count">{Array.isArray(data) ? data.length : 0}</span>

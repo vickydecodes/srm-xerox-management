@@ -1,54 +1,52 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "@/lib/utils";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Divider,
+  FormHelperText,
+  Grid,
+  IconButton,
+  InputAdornment,
+  Link,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+} from "@mui/material";
+import {
+  EventOutlined,
+  PrintOutlined,
+  AddOutlined,
+  DeleteOutlineOutlined,
+  FileUploadOutlined,
+  CheckOutlined,
+  CloseOutlined,
+  SearchOutlined,
+} from "@mui/icons-material";
 import { useApi } from "@/core/contexts/api.context";
 import { useAuth } from "@/core/contexts/auth.context";
 import { useLoader } from "@/core/hooks/useLoader";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
-import { notify as toast } from '@/core/contexts/toast.context';
-import {
-  IconCalendarEvent,
-  IconPrinter,
-  IconArrowLeft,
-  IconPlus,
-  IconTrash,
-  IconUpload,
-  IconAlertCircle,
-  IconCheck,
-  IconLoader2,
-} from "@tabler/icons-react";
+import { notify as toast } from "@/core/contexts/toast.context";
+import { MuiDatePicker } from "@/components/common/MuiDatePicker";
 import { eventOrderCreateSchema } from "@/modules/event-order/event-order.schema";
 import { xeroxOrderCreateSchema } from "@/modules/xerox-order/xerox-order.schema";
 import { BillingItemSearchCombobox } from "@/modules/search/search.combobox";
@@ -59,18 +57,448 @@ import { useShopStore } from "@/modules/shop/shop.store";
 import { useSettingStore } from "@/modules/setting/setting.store";
 import formatdate from "@/core/utils/formatdate.util";
 
+const isWorkOrderService = (s) =>
+  Boolean(
+    s &&
+      (s.isWorkOrder === true ||
+        s.is_work_order === true ||
+        s.details?.isWorkOrder === true ||
+        String(s.isWorkOrder) === "true" ||
+        String(s.is_work_order) === "true" ||
+        String(s.details?.isWorkOrder) === "true")
+  );
+
+const resolveBranchAndDeptNames = (user, userBranchId, userDeptId, branches, departments) => {
+  const branchName =
+    user?.branch?.name ||
+    user?.branchObj?.name ||
+    user?.department?.branch?.name ||
+    user?.department?.branchObj?.name ||
+    branches.find(
+      (b) =>
+        String(b._id || b.id) ===
+        String(user?.branch?._id || user?.branch?.id || user?.branch || userBranchId)
+    )?.name ||
+    (typeof user?.branch === "string" &&
+    !user?.branch.match(/^[0-9a-fA-F]{24}$/) &&
+    user?.branch.trim()
+      ? user.branch
+      : "") ||
+    user?.branchName ||
+    branches[0]?.name ||
+    "Main Campus";
+
+  const deptName =
+    user?.department?.name ||
+    user?.dept?.name ||
+    user?.departmentObj?.name ||
+    user?.department?.dept_name ||
+    departments.find(
+      (d) =>
+        String(d._id || d.id) ===
+        String(
+          user?.department?._id ||
+            user?.department?.id ||
+            user?.department ||
+            userDeptId
+        )
+    )?.name ||
+    (typeof user?.department === "string" &&
+    !user?.department.match(/^[0-9a-fA-F]{24}$/) &&
+    user?.department.trim()
+      ? user.department
+      : "") ||
+    user?.departmentName ||
+    user?.deptName ||
+    departments[0]?.name ||
+    "Department Requisition";
+
+  return { branchName, deptName };
+};
+
+function FieldLabel({ htmlFor, children }) {
+  return (
+    <Typography
+      component="label"
+      htmlFor={htmlFor}
+      variant="caption"
+      fontWeight={600}
+      color="text.primary"
+      display="block"
+      sx={{ mb: 0.75 }}
+    >
+      {children}
+    </Typography>
+  );
+}
+
+function CollegeEmailNote({ collegeEmail }) {
+  return (
+    <Alert severity="warning" variant="outlined">
+      <Typography variant="caption" component="span" sx={{ lineHeight: 1.6 }}>
+        <strong>NOTE:</strong> Send your approved design copies to{" "}
+        <Link href={`mailto:${collegeEmail}`} fontWeight={600} underline="always">
+          {collegeEmail}
+        </Link>
+        .
+      </Typography>
+    </Alert>
+  );
+}
+
+function BranchDeptEmailRow({
+  form,
+  branchName,
+  deptName,
+  emailLabel,
+  emailPlaceholder,
+  emailFieldId,
+}) {
+  return (
+    <Grid container spacing={2}>
+      <Grid size={{ xs: 12, md: 4 }}>
+        <FieldLabel>Branch / Campus</FieldLabel>
+        <TextField size="small" fullWidth disabled value={branchName} />
+        <input type="hidden" {...form.register("branch")} />
+      </Grid>
+
+      <Grid size={{ xs: 12, md: 4 }}>
+        <FieldLabel>Department</FieldLabel>
+        <TextField size="small" fullWidth disabled value={deptName} />
+        <input type="hidden" {...form.register("department")} />
+      </Grid>
+
+      <Grid size={{ xs: 12, md: 4 }}>
+        <Controller
+          control={form.control}
+          name="attachmentEmail"
+          render={({ field, fieldState }) => (
+            <Box>
+              <FieldLabel htmlFor={emailFieldId}>{emailLabel}</FieldLabel>
+              <TextField
+                id={emailFieldId}
+                size="small"
+                fullWidth
+                placeholder={emailPlaceholder}
+                {...field}
+                error={Boolean(fieldState.error)}
+                helperText={fieldState.error?.message}
+              />
+            </Box>
+          )}
+        />
+      </Grid>
+    </Grid>
+  );
+}
+
+function FundingAllocationSection({
+  form,
+  fundingMethod,
+  totalCost,
+  description,
+  managementLabel,
+  departmentCardTitle,
+  selfSupportCardTitle,
+  selectId,
+  selectPlaceholder,
+  showBalanceBanner = false,
+}) {
+  return (
+    <Stack spacing={2}>
+      <Typography variant="subtitle1" fontWeight={600} color="primary">
+        3. Funding Allocation
+      </Typography>
+      <Typography variant="caption" color="text.secondary">
+        {description}
+      </Typography>
+
+      <Controller
+        control={form.control}
+        name="fundingMethod"
+        render={({ field, fieldState }) => (
+          <Box>
+            <FieldLabel htmlFor={selectId}>Funding Source *</FieldLabel>
+            <Select
+              id={selectId}
+              size="small"
+              fullWidth
+              displayEmpty
+              value={field.value || ""}
+              onChange={(e) => field.onChange(e.target.value)}
+              error={Boolean(fieldState.error)}
+            >
+              <MenuItem value="" disabled>
+                {selectPlaceholder}
+              </MenuItem>
+              <MenuItem value="department">{managementLabel}</MenuItem>
+              <MenuItem value="self_support">Self Support</MenuItem>
+            </Select>
+            {fieldState.error && (
+              <FormHelperText error>{fieldState.error.message}</FormHelperText>
+            )}
+          </Box>
+        )}
+      />
+
+      {fundingMethod === "department" && (
+        <Paper
+          variant="outlined"
+          sx={{
+            p: 2,
+            bgcolor: "action.hover",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 2,
+          }}
+        >
+          <Box>
+            <Typography
+              variant="caption"
+              fontWeight={600}
+              color="text.secondary"
+              sx={{ textTransform: "uppercase", letterSpacing: 0.5, display: "block" }}
+            >
+              {departmentCardTitle}
+            </Typography>
+            <Typography variant="h6" fontWeight={700} color="primary" sx={{ mt: 0.5 }}>
+              ₹{totalCost.toFixed(2)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              100% full amount allocated from department budget.
+            </Typography>
+          </Box>
+          <Chip label="Full Department Coverage" size="small" color="default" />
+        </Paper>
+      )}
+
+      {fundingMethod === "self_support" && (
+        <Paper
+          variant="outlined"
+          sx={{
+            p: 2,
+            bgcolor: "action.hover",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 2,
+          }}
+        >
+          <Box>
+            <Typography
+              variant="caption"
+              fontWeight={600}
+              color="text.secondary"
+              sx={{ textTransform: "uppercase", letterSpacing: 0.5, display: "block" }}
+            >
+              {selfSupportCardTitle}
+            </Typography>
+            <Typography variant="h6" fontWeight={700} color="primary" sx={{ mt: 0.5 }}>
+              ₹{totalCost.toFixed(2)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              100% full amount covered through self support.
+            </Typography>
+          </Box>
+          <Chip label="Full Self Support Coverage" size="small" color="default" />
+        </Paper>
+      )}
+
+      {showBalanceBanner && (
+        <Alert
+          severity="success"
+          variant="outlined"
+          icon={<CheckOutlined fontSize="small" />}
+          action={
+            <Chip
+              label="Fully Covered"
+              size="small"
+              color="success"
+              variant="outlined"
+              sx={{ fontSize: 10 }}
+            />
+          }
+        >
+          <Typography variant="caption" component="span">
+            Total Funding: <strong>₹{totalCost.toFixed(2)}</strong> (Full amount covered by{" "}
+            {fundingMethod === "self_support" ? "Self Support" : "Department"})
+          </Typography>
+        </Alert>
+      )}
+    </Stack>
+  );
+}
+
+function DraftOrderReviewDialog({
+  draftOrder,
+  submitting,
+  onClose,
+  onSubmitDraft,
+  title,
+  description,
+  firstLabel,
+  firstValue,
+  secondLabel,
+  secondValue,
+  deptName,
+  branchName,
+  itemsTitle,
+  showItemSize = false,
+}) {
+  const total = (draftOrder?.items || []).reduce(
+    (sum, item) => sum + (Number(item?.quantity) || 0) * (Number(item?.price) || 0),
+    0
+  );
+
+  return (
+    <Dialog
+      open={Boolean(draftOrder)}
+      onClose={(_, reason) => {
+        if (submitting && (reason === "backdropClick" || reason === "escapeKeyDown")) return;
+        onClose();
+      }}
+      maxWidth="sm"
+      fullWidth
+    >
+      <DialogTitle>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
+          <Typography variant="h6" component="span" fontWeight={700}>
+            {title}
+          </Typography>
+          <Chip
+            label={(draftOrder?.status || "draft").replace(/_/g, " ").toUpperCase()}
+            size="small"
+            variant="outlined"
+          />
+        </Stack>
+      </DialogTitle>
+
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <DialogContentText>{description}</DialogContentText>
+
+          <Paper variant="outlined" sx={{ p: 1.5, bgcolor: "action.hover" }}>
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 6 }}>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  {firstLabel}
+                </Typography>
+                <Typography variant="body2" fontWeight={500}>
+                  {firstValue}
+                </Typography>
+              </Grid>
+              {secondLabel && (
+                <Grid size={{ xs: 6 }}>
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    {secondLabel}
+                  </Typography>
+                  <Typography variant="body2" fontWeight={500}>
+                    {secondValue}
+                  </Typography>
+                </Grid>
+              )}
+              <Grid size={{ xs: 6 }}>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Department
+                </Typography>
+                <Typography variant="body2" fontWeight={500}>
+                  {draftOrder?.department?.name || deptName}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 6 }}>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Branch / Campus
+                </Typography>
+                <Typography variant="body2" fontWeight={500}>
+                  {draftOrder?.branch?.name || branchName}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: secondLabel ? 12 : 6 }}>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Assigned Shops
+                </Typography>
+                <Typography variant="body2" fontWeight={500}>
+                  {draftOrder?.shop?.name || "All Shops"}
+                </Typography>
+              </Grid>
+            </Grid>
+          </Paper>
+
+          <Stack spacing={1}>
+            <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+              <Typography variant="body2" fontWeight={600}>
+                {itemsTitle}
+              </Typography>
+              <Typography variant="body2" fontWeight={600}>
+                Total: ₹{total.toFixed(2)}
+              </Typography>
+            </Stack>
+
+            <Paper variant="outlined" sx={{ p: 1.5, maxHeight: 192, overflowY: "auto" }}>
+              <Stack spacing={1}>
+                {(draftOrder?.items || []).map((item, index) => (
+                  <Stack
+                    key={`${item.item || item.name}-${index}`}
+                    direction="row"
+                    sx={{ justifyContent: "space-between", gap: 1.5 }}
+                  >
+                    <Typography variant="body2">
+                      {item.name || "Order item"}
+                      {showItemSize && (item.size || item.customSize)
+                        ? ` (${item.customSize || item.size})`
+                        : ""}{" "}
+                      × {item.quantity || 1}
+                    </Typography>
+                    <Typography variant="body2" fontWeight={500} sx={{ flexShrink: 0 }}>
+                      ₹{((Number(item.price) || 0) * (Number(item.quantity) || 1)).toFixed(2)}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            </Paper>
+          </Stack>
+        </Stack>
+      </DialogContent>
+
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={onClose} disabled={submitting}>
+          Keep as Draft
+        </Button>
+        <Button variant="contained" onClick={onSubmitDraft} disabled={submitting}>
+          {submitting ? "Submitting..." : "Submit for Approval"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 export default function OrderCreation() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { eventOrders, xeroxOrders, services, shops, branches, departments, search, settings } = useApi();
+  const {
+    eventOrders,
+    xeroxOrders,
+    services,
+    shops,
+    branches,
+    departments,
+    search,
+    settings,
+  } = useApi();
   const { createPreset } = useLoader();
 
   const branchList = useBranchStore((s) => s.list) || branches?.state || [];
   const deptList = useDepartmentStore((s) => s.list) || departments?.state || [];
   const storeServices = useServiceStore((s) => s.list);
-  const servicesLoading = useServiceStore((s) => s.loading?.getAll || s.loading?.global || false);
-  const serviceList = storeServices && storeServices.length > 0 ? storeServices : services?.state || [];
+  const servicesLoading = useServiceStore(
+    (s) => s.loading?.getAll || s.loading?.global || false
+  );
+  const serviceList =
+    storeServices && storeServices.length > 0 ? storeServices : services?.state || [];
   const shopList = useShopStore((s) => s.list) || shops?.state || [];
 
   const tabParam = searchParams.get("tab");
@@ -87,13 +515,7 @@ export default function OrderCreation() {
     }
   }, [tabParam]);
 
-  const loadResources = createPreset(
-    services,
-    shops,
-    branches,
-    departments,
-    settings
-  );
+  const loadResources = createPreset(services, shops, branches, departments, settings);
 
   useEffect(() => {
     loadResources();
@@ -101,7 +523,6 @@ export default function OrderCreation() {
 
   const settingConfig = useSettingStore((s) => s.config);
 
-  // Resolve college email from settings (supports common module shapes)
   const collegeEmail =
     settingConfig?.srmCollegeEmail ||
     settings?.config?.srmCollegeEmail ||
@@ -111,93 +532,117 @@ export default function OrderCreation() {
     settings?.srmCollegeEmail ||
     "srm.netevents@gmail.com";
 
-  const handleTabChange = (val) => {
+  const handleTabChange = (_, val) => {
     setActiveTab(val);
     setSearchParams({ tab: val });
   };
 
-  const userBranchId = typeof user?.branch === "object" ? (user.branch?._id || user.branch?.id) : user?.branch || "";
-  const userDeptId = typeof user?.department === "object" ? (user.department?._id || user.department?.id) : user?.department || "";
+  const userBranchId =
+    typeof user?.branch === "object"
+      ? user.branch?._id || user.branch?.id
+      : user?.branch || "";
+  const userDeptId =
+    typeof user?.department === "object"
+      ? user.department?._id || user.department?.id
+      : user?.department || "";
   const isSuperAdmin = user?.role === "super_admin";
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Create Requisition Order</h1>
-          <p className="text-sm text-muted-foreground">
-            Generate standard departmental Xerox orders or campus Event Orders.
-          </p>
-        </div>
-      </div>
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h5" component="h1" fontWeight={700}>
+          Create Requisition Order
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Generate standard departmental Xerox orders or campus Event Orders.
+        </Typography>
+      </Box>
 
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-        <TabsList className="grid w-full sm:w-[480px] grid-cols-2 p-1 bg-muted/60">
-          <TabsTrigger value="xerox" className="flex items-center gap-2 py-2">
-            <IconPrinter className="size-4 text-primary" />
-            <span className="font-semibold">Xerox Order</span>
-          </TabsTrigger>
-          <TabsTrigger value="work-order" className="flex items-center gap-2 py-2">
-            <IconCalendarEvent className="size-4 text-primary" />
-            <span className="font-semibold">Event Order</span>
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Xerox Order Form */}
-        <TabsContent value="xerox">
-          <XeroxOrderForm
-            user={user}
-            isSuperAdmin={isSuperAdmin}
-            userBranchId={userBranchId}
-            userDeptId={userDeptId}
-            branches={branchList}
-            departments={deptList}
-            shops={shopList}
-            searchProducts={search?.searchProducts}
-            collegeEmail={collegeEmail}
-            onSubmitSuccess={() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/xerox-order`)}
-            onCancel={() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/xerox-order`)}
-            xeroxOrders={xeroxOrders}
-          />
-        </TabsContent>
-
-        {/* Event Order Form */}
-        <TabsContent value="work-order">
-          <EventOrderForm
-            user={user}
-            isSuperAdmin={isSuperAdmin}
-            userBranchId={userBranchId}
-            userDeptId={userDeptId}
-            branches={branchList}
-            departments={deptList}
-            shops={shopList}
-            services={(serviceList || []).filter(
-              (s) =>
-                s &&
-                (s.isWorkOrder === true ||
-                s.is_work_order === true ||
-                s.details?.isWorkOrder === true ||
-                String(s.isWorkOrder) === "true" ||
-                String(s.is_work_order) === "true" ||
-                String(s.details?.isWorkOrder) === "true")
-            )}
-            servicesLoading={servicesLoading}
-            searchProducts={search?.searchProducts}
-            collegeEmail={collegeEmail}
-            onSubmitSuccess={() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/event-order`)}
-            onCancel={() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/event-order`)}
-            eventOrders={eventOrders}
-          />
-        </TabsContent>
+      <Tabs
+        value={activeTab}
+        onChange={handleTabChange}
+        aria-label="Order requisition type"
+        sx={{ borderBottom: 1, borderColor: "divider" }}
+      >
+        <Tab
+          value="xerox"
+          icon={<PrintOutlined fontSize="small" />}
+          iconPosition="start"
+          label="Xerox Order"
+          sx={{ fontWeight: 600, textTransform: "none", minHeight: 44 }}
+        />
+        <Tab
+          value="work-order"
+          icon={<EventOutlined fontSize="small" />}
+          iconPosition="start"
+          label="Event Order"
+          sx={{ fontWeight: 600, textTransform: "none", minHeight: 44 }}
+        />
       </Tabs>
-    </div>
+
+      {activeTab === "xerox" && (
+        <XeroxOrderForm
+          user={user}
+          isSuperAdmin={isSuperAdmin}
+          userBranchId={userBranchId}
+          userDeptId={userDeptId}
+          branches={branchList}
+          departments={deptList}
+          shops={shopList}
+          searchProducts={search?.searchProducts}
+          collegeEmail={collegeEmail}
+          onSubmitSuccess={() =>
+            navigate(
+              user?.role === "department_admin"
+                ? "/department_admin/"
+                : `/${user?.role}/xerox-order`
+            )
+          }
+          onCancel={() =>
+            navigate(
+              user?.role === "department_admin"
+                ? "/department_admin/"
+                : `/${user?.role}/xerox-order`
+            )
+          }
+          xeroxOrders={xeroxOrders}
+        />
+      )}
+
+      {activeTab === "work-order" && (
+        <EventOrderForm
+          user={user}
+          isSuperAdmin={isSuperAdmin}
+          userBranchId={userBranchId}
+          userDeptId={userDeptId}
+          branches={branchList}
+          departments={deptList}
+          shops={shopList}
+          services={(serviceList || []).filter(isWorkOrderService)}
+          servicesLoading={servicesLoading}
+          searchProducts={search?.searchProducts}
+          collegeEmail={collegeEmail}
+          onSubmitSuccess={() =>
+            navigate(
+              user?.role === "department_admin"
+                ? "/department_admin/"
+                : `/${user?.role}/event-order`
+            )
+          }
+          onCancel={() =>
+            navigate(
+              user?.role === "department_admin"
+                ? "/department_admin/"
+                : `/${user?.role}/event-order`
+            )
+          }
+          eventOrders={eventOrders}
+        />
+      )}
+    </Stack>
   );
 }
 
-// ==========================================
-// EVENT ORDER FORM COMPONENT
 // ==========================================
 // Event Order Item Row Builder
 // ==========================================
@@ -279,28 +724,27 @@ const buildEventOrderItemRow = (selectedItem) => {
 
 function EventOrderForm({
   user,
-  isSuperAdmin,
   userBranchId,
   userDeptId,
   branches,
   departments,
-  shops,
   services,
   servicesLoading = false,
-  searchProducts,
   collegeEmail = "srmxerox@srmist.edu.in",
   onSubmitSuccess,
   onCancel,
   eventOrders,
 }) {
+  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
-  const [proofFiles, setProofFiles] = useState([]);
   const [draftOrder, setDraftOrder] = useState(null);
   const [serviceRequirements, setServiceRequirements] = useState({});
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [serviceSearch, setServiceSearch] = useState("");
 
-  const defaultMinDate = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const defaultMinDate = new Date(Date.now() + 72 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 
   const form = useForm({
     resolver: zodResolver(eventOrderCreateSchema),
@@ -347,28 +791,20 @@ function EventOrderForm({
     }
   }, [user, userBranchId, userDeptId, branches, departments, form]);
 
-  const branchName =
-    user?.branch?.name ||
-    user?.branchObj?.name ||
-    user?.department?.branch?.name ||
-    user?.department?.branchObj?.name ||
-    branches.find((b) => String(b._id || b.id) === String(user?.branch?._id || user?.branch?.id || user?.branch || userBranchId))?.name ||
-    (typeof user?.branch === "string" && !user?.branch.match(/^[0-9a-fA-F]{24}$/) && user?.branch.trim() ? user.branch : "") ||
-    user?.branchName ||
-    (branches[0]?.name || "Main Campus");
+  const { branchName, deptName } = resolveBranchAndDeptNames(
+    user,
+    userBranchId,
+    userDeptId,
+    branches,
+    departments
+  );
 
-  const deptName =
-    user?.department?.name ||
-    user?.dept?.name ||
-    user?.departmentObj?.name ||
-    user?.department?.dept_name ||
-    departments.find((d) => String(d._id || d.id) === String(user?.department?._id || user?.department?.id || user?.department || userDeptId))?.name ||
-    (typeof user?.department === "string" && !user?.department.match(/^[0-9a-fA-F]{24}$/) && user?.department.trim() ? user.department : "") ||
-    user?.departmentName ||
-    user?.deptName ||
-    (departments[0]?.name || "Department Requisition");
-
-  const { fields: itemFields, append: appendItem, remove: removeItem, replace: replaceItems } = useFieldArray({
+  const {
+    fields: itemFields,
+    append: appendItem,
+    remove: removeItem,
+    replace: replaceItems,
+  } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -381,24 +817,18 @@ function EventOrderForm({
     0
   );
 
-  const workOrderServices = useMemo(() => {
-    return (services || []).filter(
-      (s) =>
-        s &&
-        (s.isWorkOrder === true ||
-        s.is_work_order === true ||
-        s.details?.isWorkOrder === true ||
-        String(s.isWorkOrder) === "true" ||
-        String(s.is_work_order) === "true" ||
-        String(s.details?.isWorkOrder) === "true")
-    );
-  }, [services]);
+  const workOrderServices = useMemo(
+    () => (services || []).filter(isWorkOrderService),
+    [services]
+  );
 
-  const unselectedCount = useMemo(() => {
-    return workOrderServices.filter(
-      (s) => !serviceRequirements[String(s._id || s.id || "")]
-    ).length;
-  }, [workOrderServices, serviceRequirements]);
+  const unselectedCount = useMemo(
+    () =>
+      workOrderServices.filter(
+        (s) => !serviceRequirements[String(s._id || s.id || "")]
+      ).length,
+    [workOrderServices, serviceRequirements]
+  );
 
   const filteredServices = useMemo(() => {
     if (!serviceSearch.trim()) return workOrderServices;
@@ -414,7 +844,9 @@ function EventOrderForm({
   const alphabetizedServices = useMemo(
     () =>
       [...filteredServices].sort((a, b) =>
-        String(a?.name || "").localeCompare(String(b?.name || ""), undefined, { sensitivity: "base" })
+        String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
+          sensitivity: "base",
+        })
       ),
     [filteredServices]
   );
@@ -509,26 +941,29 @@ function EventOrderForm({
       appendItem(buildEventOrderItemRow(parentService), { shouldFocus: false });
       toast.info(`Added another item row for "${parentService.name}".`);
     } else {
-      appendItem({
-        type: "Service",
-        item: serviceItemId,
-        name: serviceName,
-        quantity: 1,
-        price: 0,
-        size: "Standard",
-        customSize: "",
-        customWidth: 0,
-        customHeight: 0,
-        customUnit: "ft",
-        customRate: 0,
-        sizes: [],
-        hasSizes: true,
-        isCustomSize: false,
-        isWorkOrder: true,
-        customPriceAdded: false,
-        attachment: null,
-        attachmentFile: null,
-      }, { shouldFocus: false });
+      appendItem(
+        {
+          type: "Service",
+          item: serviceItemId,
+          name: serviceName,
+          quantity: 1,
+          price: 0,
+          size: "Standard",
+          customSize: "",
+          customWidth: 0,
+          customHeight: 0,
+          customUnit: "ft",
+          customRate: 0,
+          sizes: [],
+          hasSizes: true,
+          isCustomSize: false,
+          isWorkOrder: true,
+          customPriceAdded: false,
+          attachment: null,
+          attachmentFile: null,
+        },
+        { shouldFocus: false }
+      );
       toast.info(`Added another item row for "${serviceName}".`);
     }
   };
@@ -548,12 +983,6 @@ function EventOrderForm({
     }
   };
 
-  const handleProofChange = (e) => {
-    if (e.target.files) {
-      setProofFiles(Array.from(e.target.files));
-    }
-  };
-
   const handleItemFileChange = (index, file) => {
     if (file && file.size > 2 * 1024 * 1024) {
       toast.error("Each proof document must be 2MB or less");
@@ -563,10 +992,14 @@ function EventOrderForm({
     }
     form.setValue(`items.${index}.attachmentFile`, file, { shouldValidate: true });
     if (file) {
-      form.setValue(`items.${index}.attachment`, {
-        filename: file.name,
-        mimetype: file.type,
-      }, { shouldValidate: true });
+      form.setValue(
+        `items.${index}.attachment`,
+        {
+          filename: file.name,
+          mimetype: file.type,
+        },
+        { shouldValidate: true }
+      );
     } else {
       form.setValue(`items.${index}.attachment`, null, { shouldValidate: true });
     }
@@ -576,7 +1009,8 @@ function EventOrderForm({
     setSubmitting(true);
     try {
       const { ...rest } = data;
-      const isDept = rest.fundingMethod === "department" || rest.fundingMethod === "management";
+      const isDept =
+        rest.fundingMethod === "department" || rest.fundingMethod === "management";
       if (isDept) {
         rest.managementAmount = totalCost;
         rest.self_supports = [];
@@ -589,7 +1023,6 @@ function EventOrderForm({
       delete rest.shop;
       delete rest.code;
 
-      // Ensure eventDate is present for backend API
       rest.eventDate = rest.eventStartDate || rest.eventDate;
 
       const itemAttachmentFiles = [];
@@ -610,10 +1043,6 @@ function EventOrderForm({
         }
       });
 
-      if (proofFiles.length > 0) {
-        proofFiles.forEach((file) => formData.append("proofs", file));
-      }
-
       itemAttachmentFiles.forEach(({ index, file }) => {
         formData.append(`item_attachment_${index}`, file);
       });
@@ -622,10 +1051,12 @@ function EventOrderForm({
       if (createdDraft) {
         setDraftOrder(createdDraft);
       } else {
-        toast.error("The draft was created but its details could not be loaded. Check the Event Orders list.");
+        toast.error(
+          "The draft was created but its details could not be loaded. Check the Event Orders list."
+        );
         onSubmitSuccess();
       }
-    } catch (err) {
+    } catch {
       // Error handled by CRUD layer
     } finally {
       setSubmitting(false);
@@ -648,11 +1079,41 @@ function EventOrderForm({
     try {
       await eventOrders.submit(draftOrderId);
       closeDraftDialog();
-    } catch (err) {
+    } catch {
       // Error handled by CRUD layer
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const onInvalid = (errors) => {
+    console.error("Event Order validation errors:", errors);
+    const msgs = [];
+    if (errors.eventName) msgs.push(errors.eventName.message || "Event Name is required");
+    if (errors.eventStartDate)
+      msgs.push(errors.eventStartDate.message || "Event Start Date is required");
+    if (errors.approvedReferralNumber)
+      msgs.push(
+        errors.approvedReferralNumber.message || "Approved Referral Number is required"
+      );
+    if (errors.approvedDate)
+      msgs.push(errors.approvedDate.message || "Approved Date is required");
+    if (errors.attachmentEmail)
+      msgs.push(errors.attachmentEmail.message || "Valid Email is required");
+    if (errors.items) {
+      if (typeof errors.items.message === "string") {
+        msgs.push(errors.items.message);
+      } else if (Array.isArray(errors.items)) {
+        errors.items.forEach((itemErr, idx) => {
+          if (itemErr?.attachment)
+            msgs.push(
+              `Item #${idx + 1}: ${itemErr.attachment.message || "Attach approved draft is required"}`
+            );
+          if (itemErr?.item) msgs.push(`Item #${idx + 1}: Please select a service`);
+        });
+      }
+    }
+    toast.error(msgs[0] || "Please check required fields in the form");
   };
 
   const handleFormSubmit = (e) => {
@@ -670,9 +1131,7 @@ function EventOrderForm({
         return;
       }
 
-      const hasRequired = Object.values(serviceRequirements).some(
-        (v) => v === "required"
-      );
+      const hasRequired = Object.values(serviceRequirements).some((v) => v === "required");
       if (!hasRequired) {
         e.preventDefault();
         toast.error("Please mark at least one service as Required.");
@@ -690,888 +1149,1037 @@ function EventOrderForm({
     form.handleSubmit(onSubmit, onInvalid)(e);
   };
 
-  const onInvalid = (errors) => {
-    console.error("Event Order validation errors:", errors);
-    const msgs = [];
-    if (errors.eventName) msgs.push(errors.eventName.message || "Event Name is required");
-    if (errors.eventStartDate) msgs.push(errors.eventStartDate.message || "Event Start Date is required");
-    if (errors.approvedReferralNumber) msgs.push(errors.approvedReferralNumber.message || "Approved Referral Number is required");
-    if (errors.approvedDate) msgs.push(errors.approvedDate.message || "Approved Date is required");
-    if (errors.attachmentEmail) msgs.push(errors.attachmentEmail.message || "Valid Email is required");
-    if (errors.items) {
-      if (typeof errors.items.message === "string") {
-        msgs.push(errors.items.message);
-      } else if (Array.isArray(errors.items)) {
-        errors.items.forEach((itemErr, idx) => {
-          if (itemErr?.attachment) msgs.push(`Item #${idx + 1}: ${itemErr.attachment.message || "Attach approved draft is required"}`);
-          if (itemErr?.item) msgs.push(`Item #${idx + 1}: Please select a service`);
-        });
-      }
-    }
-    toast.error(msgs[0] || "Please check required fields in the form");
-  };
-
   return (
-    <Card className="border shadow-sm">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <IconCalendarEvent className="size-5 text-primary" /> Event Order Specifications
-            </CardTitle>
-            <CardDescription>
-              For seminars, conferences, symposiums, departmental celebrations, and custom event printing.
-            </CardDescription>
-          </div>
-          <Badge variant="secondary" className="text-xs">
-            Minimum 72h advance notice required
-          </Badge>
-        </div>
-      </CardHeader>
+    <Card variant="outlined">
+      <CardHeader
+        title={
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <EventOutlined color="primary" fontSize="small" />
+            <Typography variant="h6" fontWeight={700}>
+              Event Order Specifications
+            </Typography>
+          </Stack>
+        }
+        subheader="For seminars, conferences, symposiums, departmental celebrations, and custom event printing."
+        action={
+          <Chip
+            label="Minimum 72h advance notice required"
+            size="small"
+            color="default"
+            sx={{ mt: 0.5 }}
+          />
+        }
+      />
 
       <CardContent>
-        <Form {...form}>
-          <form onSubmit={handleFormSubmit} className="space-y-6">
-            {/* Note: Send approved design copies */}
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <IconAlertCircle className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-              <p className="text-xs leading-relaxed">
-                <span className="font-semibold">NOTE:</span> Send your approved design copies to{" "}
-                <a
-                  href={`mailto:${collegeEmail}`}
-                  className="font-semibold underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-100"
-                >
-                  {collegeEmail}
-                </a>
-                .
-              </p>
-            </div>
+        <Box component="form" onSubmit={handleFormSubmit}>
+          <Stack spacing={3}>
+            <CollegeEmailNote collegeEmail={collegeEmail} />
 
-            {/* General Info Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <Label className="text-xs mb-1.5 block font-medium">Branch / Campus</Label>
-                <Input
-                  readOnly
-                  disabled
-                  value={branchName}
-                  className="bg-muted/40 font-medium cursor-default focus-visible:ring-0 select-none text-foreground"
-                />
-                <Input type="hidden" {...form.register("branch")} />
-              </div>
+            <BranchDeptEmailRow
+              form={form}
+              branchName={branchName}
+              deptName={deptName}
+              emailLabel="Enter Your E mail"
+              emailPlaceholder="name@srmist.edu.in"
+              emailFieldId="event-attachment-email"
+            />
 
-              <div>
-                <Label className="text-xs mb-1.5 block font-medium">Department</Label>
-                <Input
-                  readOnly
-                  disabled
-                  value={deptName}
-                  className="bg-muted/40 font-medium cursor-default focus-visible:ring-0 select-none text-foreground"
-                />
-                <Input type="hidden" {...form.register("department")} />
-              </div>
+            <Divider />
 
-              <FormField
-                control={form.control}
-                name="attachmentEmail"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Enter Your E mail</FormLabel>
-                    <FormControl>
-                      <Input placeholder="name@srmist.edu.in" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            {/* Section 1: Event Details */}
+            <Stack spacing={2}>
+              <Typography variant="subtitle1" fontWeight={600} color="primary">
+                1. Event Details
+              </Typography>
 
-            <Separator />
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 8 }}>
+                  <Controller
+                    control={form.control}
+                    name="eventName"
+                    render={({ field, fieldState }) => (
+                      <Box>
+                        <FieldLabel htmlFor="event-name-input">Event name *</FieldLabel>
+                        <TextField
+                          id="event-name-input"
+                          size="small"
+                          fullWidth
+                          placeholder="e.g. International Conference on Computational Intelligence 2026"
+                          {...field}
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error?.message}
+                        />
+                      </Box>
+                    )}
+                  />
+                </Grid>
 
-            {/* Event Specifics */}
-            <div className="space-y-4">
-              <h3 className="text-base font-semibold text-primary">1. Event Details</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="eventName"
-                  render={({ field }) => (
-                    <FormItem className="md:col-span-2">
-                      <FormLabel>Event name *</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. International Conference on Computational Intelligence 2026" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Controller
+                    control={form.control}
+                    name="eventStartDate"
+                    render={({ field, fieldState }) => (
+                      <Box>
+                        <FieldLabel htmlFor="event-start-date">Event Date *</FieldLabel>
+                        <MuiDatePicker
+                          id="event-start-date"
+                          value={field.value}
+                          onChange={field.onChange}
+                          minDate={defaultMinDate}
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error?.message}
+                        />
+                      </Box>
+                    )}
+                  />
+                </Grid>
+              </Grid>
 
-                <FormField
-                  control={form.control}
-                  name="eventStartDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Event Date *</FormLabel>
-                      <FormControl>
-                        <Input type="date" min={defaultMinDate} {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Controller
+                    control={form.control}
+                    name="approvedReferralNumber"
+                    render={({ field, fieldState }) => (
+                      <Box>
+                        <FieldLabel htmlFor="event-referral-number">
+                          Approval Referral Number *
+                        </FieldLabel>
+                        <TextField
+                          id="event-referral-number"
+                          size="small"
+                          fullWidth
+                          placeholder="e.g. SRM/CSE/EVT/2026/042"
+                          {...field}
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error?.message}
+                        />
+                      </Box>
+                    )}
+                  />
+                </Grid>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Controller
+                    control={form.control}
+                    name="approvedDate"
+                    render={({ field, fieldState }) => (
+                      <Box>
+                        <FieldLabel htmlFor="event-approved-date">Approval Date *</FieldLabel>
+                        <MuiDatePicker
+                          id="event-approved-date"
+                          value={field.value}
+                          onChange={field.onChange}
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error?.message}
+                        />
+                      </Box>
+                    )}
+                  />
+                </Grid>
+              </Grid>
+            </Stack>
 
-                <FormField
-                  control={form.control}
-                  name="approvedReferralNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Approval Referral Number *</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. SRM/CSE/EVT/2026/042" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="approvedDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Approval Date *</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            <Separator />
+            <Divider />
 
             {/* Section 2: Event Order Services Checklist */}
-            <div id="section-event-services-checklist" className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-primary">2. Event Order Services</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Please mark each service as either <span className="font-semibold text-foreground">Required</span> or <span className="font-semibold text-foreground">Not Required</span> (mandatory for all services).
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-xs font-medium">
-                    {Object.values(serviceRequirements).filter((v) => v === "required").length} Required
-                  </Badge>
-                  {workOrderServices.length > 0 && (
-                    <Badge variant="secondary" className="text-xs">
-                      {Object.keys(serviceRequirements).length} of {workOrderServices.length} Selected
-                    </Badge>
-                  )}
-                </div>
-              </div>
+            <Stack id="section-event-services-checklist" spacing={2}>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5 }}
+              >
+                <Box>
+                  <Typography variant="subtitle1" fontWeight={600} color="primary">
+                    2. Event Order Services
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Please mark each service as either{" "}
+                    <Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+                      Required
+                    </Box>{" "}
+                    or{" "}
+                    <Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+                      Not Required
+                    </Box>{" "}
+                    (mandatory for all services).
+                  </Typography>
+                </Box>
 
-              {/* Search & Quick Action Toolbar */}
-              {workOrderServices.length > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="relative max-w-xs w-full">
-                    <Input
-                      placeholder="Search event services..."
-                      value={serviceSearch}
-                      onChange={(e) => setServiceSearch(e.target.value)}
-                      className="h-8 text-xs bg-background pr-7"
+                <Stack direction="row" spacing={1}>
+                  <Chip
+                    label={`${
+                      Object.values(serviceRequirements).filter((v) => v === "required").length
+                    } Required`}
+                    size="small"
+                    variant="outlined"
+                  />
+                  {workOrderServices.length > 0 && (
+                    <Chip
+                      label={`${Object.keys(serviceRequirements).length} of ${
+                        workOrderServices.length
+                      } Selected`}
+                      size="small"
                     />
-                    {serviceSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setServiceSearch("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground p-0.5"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
+                  )}
+                </Stack>
+              </Stack>
+
+              {workOrderServices.length > 0 && (
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5 }}
+                >
+                  <TextField
+                    size="small"
+                    placeholder="Search event services..."
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                    sx={{ maxWidth: 320, width: "100%" }}
+                    slotProps={{
+                      input: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <SearchOutlined fontSize="small" color="action" />
+                          </InputAdornment>
+                        ),
+                        endAdornment: serviceSearch ? (
+                          <InputAdornment position="end">
+                            <IconButton
+                              size="small"
+                              aria-label="Clear service search"
+                              onClick={() => setServiceSearch("")}
+                            >
+                              <CloseOutlined fontSize="small" />
+                            </IconButton>
+                          </InputAdornment>
+                        ) : null,
+                      },
+                    }}
+                  />
 
                   {unselectedCount > 0 && (
                     <Button
                       type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs self-start sm:self-auto cursor-pointer"
+                      variant="outlined"
+                      size="small"
                       onClick={handleMarkRemainingNotRequired}
                     >
                       Mark {unselectedCount} Remaining as Not Required
                     </Button>
                   )}
-                </div>
+                </Stack>
               )}
 
               {servicesLoading && workOrderServices.length === 0 ? (
-                <div className="p-6 text-center text-sm text-muted-foreground border rounded-lg bg-muted/10 flex items-center justify-center gap-2">
-                  <IconLoader2 className="size-4 animate-spin text-primary" /> Loading event order services...
-                </div>
+                <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+                  <Stack direction="row" sx={{ alignItems: "center", justifyContent: "center", gap: 1 }}>
+                    <CircularProgress size={18} />
+                    <Typography variant="body2" color="text.secondary">
+                      Loading event order services...
+                    </Typography>
+                  </Stack>
+                </Paper>
               ) : workOrderServices.length === 0 ? (
-                <div className="p-6 text-center text-sm text-muted-foreground border rounded-lg bg-muted/10">
-                  No event order services configured. Please contact administrator.
-                </div>
+                <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+                  <Typography variant="body2" color="text.secondary">
+                    No event order services configured. Please contact administrator.
+                  </Typography>
+                </Paper>
               ) : filteredServices.length === 0 ? (
-                <div className="p-6 text-center text-xs text-muted-foreground border rounded-lg bg-muted/10">
-                  No services match &ldquo;{serviceSearch}&rdquo;.
-                </div>
+                <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+                  <Typography variant="caption" color="text.secondary">
+                    No services match &ldquo;{serviceSearch}&rdquo;.
+                  </Typography>
+                </Paper>
               ) : (
-                <div className="border rounded-lg overflow-hidden bg-card divide-y">
-                  {alphabetizedServices.map((service, serviceIndex) => {
-                    if (!service) return null;
-                    const sId = String(service._id || service.id || "");
-                    if (!sId) return null;
-                    const currentReq = serviceRequirements[sId];
-                    const isUnselected = attemptedSubmit && !currentReq;
-                    const isRequired = currentReq === "required";
+                <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+                  <Stack divider={<Divider />}>
+                    {alphabetizedServices.map((service, serviceIndex) => {
+                      if (!service) return null;
+                      const sId = String(service._id || service.id || "");
+                      if (!sId) return null;
+                      const currentReq = serviceRequirements[sId];
+                      const isUnselected = attemptedSubmit && !currentReq;
+                      const isRequired = currentReq === "required";
 
-                    // Match all item rows in form belonging to this service
-                    const serviceItemEntries = itemFields
-                      .map((field, idx) => ({ field, idx }))
-                      .filter(({ idx }) => String(form.watch(`items.${idx}.item`) || "") === sId);
+                      const serviceItemEntries = itemFields
+                        .map((field, idx) => ({ field, idx }))
+                        .filter(({ idx }) => String(form.watch(`items.${idx}.item`) || "") === sId);
 
-                    return (
-                      <div
-                        key={sId}
-                        className={cn(
-                          "transition-colors",
-                          isRequired ? "bg-primary/[0.02]" : "hover:bg-muted/20",
-                          isUnselected ? "border-2 border-destructive/60 bg-destructive/5 rounded-md m-1" : ""
-                        )}
-                      >
-                        {/* Service Header Row with Checkboxes */}
-                        <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <span className="text-sm font-semibold text-foreground">
-                            {serviceIndex + 1}. Do you need {service.name}?
-                          </span>
+                      return (
+                        <Box
+                          key={sId}
+                          sx={{
+                            border: isUnselected ? 2 : 0,
+                            borderColor: isUnselected ? "error.main" : "transparent",
+                            bgcolor: isUnselected
+                              ? "error.lighter"
+                              : isRequired
+                                ? "action.selected"
+                                : "background.paper",
+                          }}
+                        >
+                          <Stack
+                            direction={{ xs: "column", sm: "row" }}
+                            sx={{
+                              p: 2,
+                              alignItems: { sm: "center" },
+                              justifyContent: "space-between",
+                              gap: 1.5,
+                            }}
+                          >
+                            <Typography variant="body2" fontWeight={600}>
+                              {serviceIndex + 1}. Do you need {service.name}?
+                            </Typography>
 
-                          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1 shrink-0">
-                            <label
-                              htmlFor={`req-required-${sId}`}
-                              className={cn(
-                                "flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors select-none",
-                                isRequired
-                                  ? "border-emerald-500/50 bg-background text-emerald-700 dark:text-emerald-300 font-semibold shadow-2xs"
-                                  : "border-transparent hover:bg-background/70 text-foreground"
-                              )}
+                            <Paper
+                              variant="outlined"
+                              sx={{
+                                p: 0.5,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 0.5,
+                                bgcolor: "action.hover",
+                                alignSelf: { xs: "flex-start", sm: "auto" },
+                              }}
                             >
-                              <Checkbox
-                                id={`req-required-${sId}`}
-                                aria-label={`Required for ${service.name}`}
-                                checked={isRequired}
-                                onCheckedChange={(checked) => {
-                                  handleServiceRequirementChange(service, checked ? "required" : null);
+                              <Stack
+                                component="label"
+                                htmlFor={`req-required-${sId}`}
+                                direction="row"
+                                sx={{
+                                  alignItems: "center",
+                                  gap: 0.5,
+                                  pr: 1.5,
+                                  pl: 0.5,
+                                  py: 0.25,
+                                  borderRadius: 1,
+                                  cursor: "pointer",
+                                  bgcolor: isRequired ? "background.paper" : "transparent",
+                                  border: 1,
+                                  borderColor: isRequired ? "success.main" : "transparent",
                                 }}
-                                className={cn(
-                                  isRequired && "data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600 text-white"
-                                )}
-                              />
-                              <span>Required</span>
-                            </label>
-
-                            <label
-                              htmlFor={`req-not-required-${sId}`}
-                              className={cn(
-                                "flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors select-none",
-                                currentReq === "not_required"
-                                  ? "border-neutral-500/50 bg-background text-neutral-800 dark:text-neutral-200 font-semibold shadow-2xs"
-                                  : "border-transparent hover:bg-background/70 text-muted-foreground"
-                              )}
-                            >
-                              <Checkbox
-                                id={`req-not-required-${sId}`}
-                                aria-label={`Not Required for ${service.name}`}
-                                checked={currentReq === "not_required"}
-                                onCheckedChange={(checked) => {
-                                  handleServiceRequirementChange(service, checked ? "not_required" : null);
-                                }}
-                                className={cn(
-                                  currentReq === "not_required" && "data-[state=checked]:bg-neutral-700 data-[state=checked]:border-neutral-700 text-white"
-                                )}
-                              />
-                              <span>Not Required</span>
-                            </label>
-                          </div>
-                        </div>
-
-                        {/* When Required: Inline Configuration for this Service */}
-                        {isRequired && (
-                          <div className="px-3.5 pb-4 pt-1 space-y-3 bg-muted/20 border-t border-border/50 animate-in fade-in duration-200">
-                            <div className="flex items-center justify-between pt-1">
-                              <span className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                                <IconCalendarEvent className="size-3.5" />
-                                {service.name} Specifications
-                              </span>
-                              <Badge variant="outline" className="text-[11px] font-normal bg-background">
-                                {serviceItemEntries.length} {serviceItemEntries.length === 1 ? "Configuration" : "Configurations"}
-                              </Badge>
-                            </div>
-
-                            {serviceItemEntries.map(({ field, idx }, entryIdx) => {
-                              const isCustom = form.watch(`items.${idx}.isCustomSize`);
-                              const itemName = form.watch(`items.${idx}.name`);
-                              const itemServiceId = form.watch(`items.${idx}.item`);
-                              const currentAttachment = form.watch(`items.${idx}.attachment`);
-
-                              return (
-                                <div
-                                  key={field.id}
-                                  className="p-3.5 rounded-lg border bg-background space-y-3 shadow-2xs"
-                                >
-                                  {/* Sub-header if multiple rows for this service */}
-                                  {serviceItemEntries.length > 1 && (
-                                    <div className="flex items-center justify-between pb-1.5 border-b border-border/50 text-xs">
-                                      <span className="font-semibold text-muted-foreground">
-                                        Configuration #{entryIdx + 1}
-                                      </span>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-destructive size-6 hover:bg-destructive/10 cursor-pointer"
-                                        title="Remove this configuration"
-                                        onClick={() => handleRemoveItemRow(idx, itemServiceId)}
-                                      >
-                                        <IconTrash className="size-3.5" />
-                                      </Button>
-                                    </div>
-                                  )}
-
-                                  {/* Main Specifications Row */}
-                                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                                    {/* 1. Size / Variant Selector */}
-                                    <div className="md:col-span-3">
-                                      <div className="flex items-center justify-between mb-1.5">
-                                        <Label className="text-xs block font-medium">Size / Variant</Label>
-                                        {form.watch(`items.${idx}.size`) === "Custom" && (
-                                          <span className="text-[10px] text-primary font-medium">Custom Specs</span>
-                                        )}
-                                      </div>
-                                      <Select
-                                        value={form.watch(`items.${idx}.size`) || undefined}
-                                        onValueChange={(val) => {
-                                          form.setValue(`items.${idx}.size`, val, { shouldValidate: true });
-                                          if (val !== "Custom") {
-                                            const dimMatch =
-                                              typeof val === "string"
-                                                ? val.match(/^(\d+(?:\.\d+)?)\s*[xX*×]\s*(\d+(?:\.\d+)?)$/)
-                                                : null;
-                                            if (dimMatch) {
-                                              const d1 = Number(dimMatch[1]);
-                                              const d2 = Number(dimMatch[2]);
-                                              const u = form.watch(`items.${idx}.customUnit`) || "ft";
-                                              const sqft = Math.round(d1 * d2 * 100) / 100;
-                                              form.setValue(`items.${idx}.customWidth`, d2, { shouldValidate: true });
-                                              form.setValue(`items.${idx}.customHeight`, d1, { shouldValidate: true });
-                                              form.setValue(
-                                                `items.${idx}.customSize`,
-                                                `${d1}×${d2} ${u}${sqft > 0 ? ` (${sqft} sq.ft)` : ""}`,
-                                                { shouldValidate: true }
-                                              );
-                                            } else {
-                                              form.setValue(`items.${idx}.customSize`, "");
-                                              form.setValue(`items.${idx}.customWidth`, "");
-                                              form.setValue(`items.${idx}.customHeight`, "");
-                                            }
-                                            form.setValue(`items.${idx}.customPriceAdded`, false);
-
-                                            const allSizes = form.watch(`items.${idx}.sizes`) || [];
-                                            const matchedSize = allSizes.find((sz) =>
-                                              typeof sz === "object" ? sz.size === val : sz === val
-                                            );
-                                            if (
-                                              matchedSize &&
-                                              typeof matchedSize === "object" &&
-                                              matchedSize.price !== undefined &&
-                                              matchedSize.price !== null &&
-                                              Number(matchedSize.price) > 0
-                                            ) {
-                                              form.setValue(`items.${idx}.price`, Number(matchedSize.price) || 0, { shouldValidate: true });
-                                            } else if (form.watch(`items.${idx}.customRate`)) {
-                                              form.setValue(`items.${idx}.price`, Number(form.watch(`items.${idx}.customRate`)) || 0, { shouldValidate: true });
-                                            }
-                                          } else {
-                                            const w = form.watch(`items.${idx}.customWidth`);
-                                            const h = form.watch(`items.${idx}.customHeight`);
-                                            const u = form.watch(`items.${idx}.customUnit`) || "ft";
-                                            const r = Number(form.watch(`items.${idx}.customRate`)) || Number(form.watch(`items.${idx}.price`)) || 0;
-                                            form.setValue(`items.${idx}.customRate`, r);
-                                            recalcCustomPrice(idx, w, h, u, r);
-                                          }
-                                        }}
-                                      >
-                                        <SelectTrigger className="h-9 text-xs bg-background">
-                                          <SelectValue placeholder="Select size / variant" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          {(form.watch(`items.${idx}.sizes`) || []).map((sz, szIdx) => {
-                                            if (!sz) return null;
-                                            const szPrice = typeof sz === "object" ? sz.price : undefined;
-                                            const szLabel =
-                                              typeof sz === "object"
-                                                ? szPrice !== undefined && szPrice !== null && Number(szPrice) > 0
-                                                  ? `${sz.size || "Standard"} (₹${szPrice})`
-                                                  : (sz.size || "Standard")
-                                                : String(sz);
-                                            const szVal = typeof sz === "object" ? (sz?.size || `size-${szIdx}`) : String(sz);
-                                            if (!szVal) return null;
-                                            return (
-                                              <SelectItem key={`${szVal}-${szIdx}`} value={szVal} className="text-xs">
-                                                {szLabel}
-                                              </SelectItem>
-                                            );
-                                          })}
-                                          {((form.watch(`items.${idx}.sizes`) || []).length === 0) && (
-                                            <SelectItem value="Standard" className="text-xs">
-                                              Standard {form.watch(`items.${idx}.customRate`) ? `(₹${form.watch(`items.${idx}.customRate`)})` : ""}
-                                            </SelectItem>
-                                          )}
-                                          <SelectItem value="Custom" className="text-xs font-semibold text-primary">
-                                            Custom (Enter Dimensions)
-                                          </SelectItem>
-                                        </SelectContent>
-                                      </Select>
-                                    </div>
-
-                                    {/* 2. Quantity */}
-                                    <div className="md:col-span-2">
-                                      <Label className="text-xs mb-1.5 block font-medium">Quantity *</Label>
-                                      <Input
-                                        type="number"
-                                        min="1"
-                                        className="h-9 text-xs bg-background"
-                                        {...form.register(`items.${idx}.quantity`, { valueAsNumber: true })}
-                                      />
-                                    </div>
-
-                                    {/* 3. Unit Price (₹) */}
-                                    <div className="md:col-span-2">
-                                      <Label className="text-xs mb-1.5 block font-medium">Unit Price (₹) *</Label>
-                                      <Input
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        readOnly
-                                        tabIndex={-1}
-                                        className="h-9 text-xs bg-muted/50 font-semibold cursor-not-allowed select-none"
-                                        {...form.register(`items.${idx}.price`, { valueAsNumber: true })}
-                                      />
-                                    </div>
-
-                                    {/* 4. File Upload Button in the SAME ROW with label "Attach approved draft" */}
-                                    <div className="md:col-span-5">
-                                      <Label htmlFor={`item-attachment-${idx}`} className="text-xs mb-1.5 block font-medium">
-                                        Approved Draft *
-                                      </Label>
-                                      <div className="flex items-center gap-1.5">
-                                        <input
-                                          id={`item-attachment-${idx}`}
-                                          type="file"
-                                          aria-label="Attach approved draft"
-                                          className="hidden"
-                                          onChange={(e) => handleItemFileChange(idx, e.target.files?.[0] || null)}
-                                        />
-                                        <Button
-                                          type="button"
-                                          variant={currentAttachment ? "secondary" : "outline"}
-                                          className={cn(
-                                            "h-9 flex-1 text-xs gap-1.5 justify-start truncate border cursor-pointer",
-                                            form.formState.errors?.items?.[idx]?.attachment
-                                              ? "border-destructive text-destructive bg-destructive/5 hover:bg-destructive/10"
-                                              : currentAttachment
-                                                ? "border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/50"
-                                                : "border-dashed border-primary/40 text-primary hover:bg-primary/5"
-                                          )}
-                                          onClick={() => {
-                                            document.getElementById(`item-attachment-${idx}`)?.click();
-                                          }}
-                                        >
-                                          {currentAttachment ? (
-                                            <IconCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                          ) : (
-                                            <IconUpload className="size-4 shrink-0 text-primary" />
-                                          )}
-                                          <span className="truncate">
-                                            {currentAttachment
-                                              ? currentAttachment.filename || "Draft attached"
-                                              : "Attach approved draft"}
-                                          </span>
-                                        </Button>
-
-                                        {currentAttachment && (
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="size-9 text-destructive shrink-0 hover:bg-destructive/10 cursor-pointer"
-                                            title="Remove attached file"
-                                            onClick={() => {
-                                              handleItemFileChange(idx, null);
-                                              const inputEl = document.getElementById(`item-attachment-${idx}`);
-                                              if (inputEl) inputEl.value = "";
-                                            }}
-                                          >
-                                            <IconTrash className="size-4" />
-                                          </Button>
-                                        )}
-                                      </div>
-                                      <p className="text-[11px] text-muted-foreground mt-1">
-                                        Max 2MB per document (PDF or Image)
-                                      </p>
-                                      {form.formState.errors?.items?.[idx]?.attachment && (
-                                        <p className="text-[11px] text-destructive mt-1 font-medium">
-                                          {form.formState.errors.items[idx].attachment.message || "Attach approved draft is required"}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {/* Custom Dimensions when Custom size is selected */}
-                                  {form.watch(`items.${idx}.size`) === "Custom" && (
-                                    <div className="rounded-md border p-3 bg-muted/30 space-y-2 mt-2">
-                                      <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                                        <span>📐 Custom Dimensions & Sizing</span>
-                                        <div className="flex items-center gap-1.5">
-                                          <Label className="text-[11px] text-muted-foreground">Unit:</Label>
-                                          <Select
-                                            value={form.watch(`items.${idx}.customUnit`) || "ft"}
-                                            onValueChange={(newUnit) => {
-                                              form.setValue(`items.${idx}.customUnit`, newUnit);
-                                              recalcCustomPrice(
-                                                idx,
-                                                form.watch(`items.${idx}.customWidth`),
-                                                form.watch(`items.${idx}.customHeight`),
-                                                newUnit,
-                                                form.watch(`items.${idx}.customRate`)
-                                              );
-                                            }}
-                                          >
-                                            <SelectTrigger className="h-6 w-[100px] text-xs bg-background">
-                                              <SelectValue placeholder="Unit" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                              <SelectItem value="ft" className="text-xs">Feet (ft)</SelectItem>
-                                              <SelectItem value="inch" className="text-xs">Inches (in)</SelectItem>
-                                            </SelectContent>
-                                          </Select>
-                                        </div>
-                                      </div>
-
-                                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-                                        <div>
-                                          <Label className="text-[11px] text-muted-foreground">Length / Height</Label>
-                                          <Input
-                                            type="number"
-                                            min="0.1"
-                                            step="0.1"
-                                            placeholder="Length"
-                                            className="h-8 text-xs bg-background mt-1"
-                                            value={form.watch(`items.${idx}.customHeight`) ?? ""}
-                                            onChange={(e) => {
-                                              const val = e.target.value;
-                                              form.setValue(`items.${idx}.customHeight`, val);
-                                              recalcCustomPrice(
-                                                idx,
-                                                form.watch(`items.${idx}.customWidth`),
-                                                val,
-                                                form.watch(`items.${idx}.customUnit`) || "ft",
-                                                form.watch(`items.${idx}.customRate`)
-                                              );
-                                            }}
-                                          />
-                                        </div>
-
-                                        <div>
-                                          <Label className="text-[11px] text-muted-foreground">Width</Label>
-                                          <Input
-                                            type="number"
-                                            min="0.1"
-                                            step="0.1"
-                                            placeholder="Width"
-                                            className="h-8 text-xs bg-background mt-1"
-                                            value={form.watch(`items.${idx}.customWidth`) ?? ""}
-                                            onChange={(e) => {
-                                              const val = e.target.value;
-                                              form.setValue(`items.${idx}.customWidth`, val);
-                                              recalcCustomPrice(
-                                                idx,
-                                                val,
-                                                form.watch(`items.${idx}.customHeight`),
-                                                form.watch(`items.${idx}.customUnit`) || "ft",
-                                                form.watch(`items.${idx}.customRate`)
-                                              );
-                                            }}
-                                          />
-                                        </div>
-
-                                        <div>
-                                          <Label className="text-[11px] text-muted-foreground">
-                                            Rate / sq.{form.watch(`items.${idx}.customUnit`) || "ft"} (₹)
-                                          </Label>
-                                          <Input
-                                            type="number"
-                                            readOnly
-                                            tabIndex={-1}
-                                            placeholder="Rate"
-                                            className="h-8 text-xs bg-muted/50 font-semibold cursor-not-allowed mt-1"
-                                            value={form.watch(`items.${idx}.customRate`) ?? ""}
-                                          />
-                                        </div>
-                                      </div>
-
-                                      {(() => {
-                                        const w = Number(form.watch(`items.${idx}.customWidth`)) || 0;
-                                        const h = Number(form.watch(`items.${idx}.customHeight`)) || 0;
-                                        const u = form.watch(`items.${idx}.customUnit`) || "ft";
-                                        const r = Number(form.watch(`items.${idx}.customRate`)) || 0;
-                                        if (w > 0 && h > 0) {
-                                          const sqft =
-                                            u === "inch"
-                                              ? Math.round(((w * h) / 144) * 100) / 100
-                                              : Math.round(w * h * 100) / 100;
-                                          const calculatedPrice = r > 0 ? (sqft * r).toFixed(2) : 0;
-                                          return (
-                                            <div className="text-xs text-primary flex items-center justify-between font-medium bg-background px-3 py-1.5 rounded border border-primary/20">
-                                              <span>📐 Area: <strong>{sqft} sq.ft</strong> ({h} × {w} {u})</span>
-                                              {r > 0 ? (
-                                                <span>@ ₹{r}/sq.{u} = <strong>₹{calculatedPrice}</strong></span>
-                                              ) : (
-                                                <span>Base rate: ₹{r}</span>
-                                              )}
-                                            </div>
-                                          );
-                                        }
-                                        return (
-                                          <p className="text-[11px] text-muted-foreground italic">
-                                            Enter length and width to calculate sq.ft area and pricing.
-                                          </p>
-                                        );
-                                      })()}
-                                    </div>
-                                  )}
-
-                                  {/* Subtotal for this configuration */}
-                                  <div className="pt-2 border-t border-border/40 flex items-center justify-between text-xs">
-                                    <span className="text-muted-foreground">
-                                      Configuration Subtotal:{" "}
-                                      <strong className="text-foreground">
-                                        ₹{((Number(form.watch(`items.${idx}.quantity`)) || 0) * (Number(form.watch(`items.${idx}.price`)) || 0)).toFixed(2)}
-                                      </strong>
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-
-                            {/* Add another configuration for this specific service */}
-                            <div className="pt-1 flex items-center justify-between">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-xs text-primary border-primary/30 hover:bg-primary/5 hover:border-primary/60 gap-1.5 font-medium cursor-pointer"
-                                onClick={() => handleAddServiceInstance(service.name, sId)}
                               >
-                                <IconPlus className="size-3.5" /> Add {service.name}
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                                <Checkbox
+                                  id={`req-required-${sId}`}
+                                  size="small"
+                                  color="success"
+                                  checked={isRequired}
+                                  slotProps={{
+                                    input: {
+                                      "aria-label": `Required for ${service.name}`,
+                                    },
+                                  }}
+                                  onChange={(e) => {
+                                    handleServiceRequirementChange(
+                                      service,
+                                      e.target.checked ? "required" : null
+                                    );
+                                  }}
+                                />
+                                <Typography
+                                  variant="caption"
+                                  fontWeight={isRequired ? 600 : 500}
+                                  color={isRequired ? "success.main" : "text.primary"}
+                                >
+                                  Required
+                                </Typography>
+                              </Stack>
+
+                              <Stack
+                                component="label"
+                                htmlFor={`req-not-required-${sId}`}
+                                direction="row"
+                                sx={{
+                                  alignItems: "center",
+                                  gap: 0.5,
+                                  pr: 1.5,
+                                  pl: 0.5,
+                                  py: 0.25,
+                                  borderRadius: 1,
+                                  cursor: "pointer",
+                                  bgcolor:
+                                    currentReq === "not_required"
+                                      ? "background.paper"
+                                      : "transparent",
+                                  border: 1,
+                                  borderColor:
+                                    currentReq === "not_required"
+                                      ? "text.secondary"
+                                      : "transparent",
+                                }}
+                              >
+                                <Checkbox
+                                  id={`req-not-required-${sId}`}
+                                  size="small"
+                                  checked={currentReq === "not_required"}
+                                  slotProps={{
+                                    input: {
+                                      "aria-label": `Not Required for ${service.name}`,
+                                    },
+                                  }}
+                                  onChange={(e) => {
+                                    handleServiceRequirementChange(
+                                      service,
+                                      e.target.checked ? "not_required" : null
+                                    );
+                                  }}
+                                />
+                                <Typography
+                                  variant="caption"
+                                  fontWeight={currentReq === "not_required" ? 600 : 500}
+                                  color={
+                                    currentReq === "not_required"
+                                      ? "text.primary"
+                                      : "text.secondary"
+                                  }
+                                >
+                                  Not Required
+                                </Typography>
+                              </Stack>
+                            </Paper>
+                          </Stack>
+
+                          {isRequired && (
+                            <Box
+                              sx={{
+                                px: 2,
+                                pb: 2,
+                                pt: 1.5,
+                                borderTop: 1,
+                                borderColor: "divider",
+                                bgcolor: "action.hover",
+                              }}
+                            >
+                              <Stack spacing={1.5}>
+                                <Stack
+                                  direction="row"
+                                  sx={{ alignItems: "center", justifyContent: "space-between" }}
+                                >
+                                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                                    <EventOutlined color="primary" fontSize="small" />
+                                    <Typography variant="caption" fontWeight={600} color="primary">
+                                      {service.name} Specifications
+                                    </Typography>
+                                  </Stack>
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={`${serviceItemEntries.length} ${
+                                      serviceItemEntries.length === 1
+                                        ? "Configuration"
+                                        : "Configurations"
+                                    }`}
+                                  />
+                                </Stack>
+
+                                {serviceItemEntries.map(({ field, idx }, entryIdx) => {
+                                  const itemServiceId = form.watch(`items.${idx}.item`);
+                                  const currentAttachment = form.watch(`items.${idx}.attachment`);
+                                  const currentSizeVal = form.watch(`items.${idx}.size`) || "";
+                                  const currentSizes = form.watch(`items.${idx}.sizes`) || [];
+                                  const attachmentErr =
+                                    form.formState.errors?.items?.[idx]?.attachment;
+
+                                  return (
+                                    <Paper key={field.id} variant="outlined" sx={{ p: 2 }}>
+                                      <Stack spacing={2}>
+                                        {serviceItemEntries.length > 1 && (
+                                          <Stack
+                                            direction="row"
+                                            sx={{
+                                              alignItems: "center",
+                                              justifyContent: "space-between",
+                                              pb: 1,
+                                              borderBottom: 1,
+                                              borderColor: "divider",
+                                            }}
+                                          >
+                                            <Typography
+                                              variant="caption"
+                                              fontWeight={600}
+                                              color="text.secondary"
+                                            >
+                                              Configuration #{entryIdx + 1}
+                                            </Typography>
+                                            <IconButton
+                                              size="small"
+                                              color="error"
+                                              title="Remove this configuration"
+                                              onClick={() =>
+                                                handleRemoveItemRow(idx, itemServiceId)
+                                              }
+                                            >
+                                              <DeleteOutlineOutlined fontSize="small" />
+                                            </IconButton>
+                                          </Stack>
+                                        )}
+
+                                        <Grid container spacing={1.5} sx={{ alignItems: "flex-start" }}>
+                                          <Grid size={{ xs: 12, md: 3 }}>
+                                            <Stack
+                                              direction="row"
+                                              sx={{
+                                                alignItems: "center",
+                                                justifyContent: "space-between",
+                                                mb: 0.75,
+                                              }}
+                                            >
+                                              <Typography
+                                                component="label"
+                                                htmlFor={`event-size-${idx}`}
+                                                variant="caption"
+                                                fontWeight={600}
+                                              >
+                                                Size / Variant
+                                              </Typography>
+                                              {currentSizeVal === "Custom" && (
+                                                <Typography
+                                                  variant="caption"
+                                                  color="primary"
+                                                  fontWeight={600}
+                                                >
+                                                  Custom Specs
+                                                </Typography>
+                                              )}
+                                            </Stack>
+                                            <Select
+                                              id={`event-size-${idx}`}
+                                              size="small"
+                                              fullWidth
+                                              displayEmpty
+                                              value={currentSizeVal}
+                                              onChange={(e) => {
+                                                const val = e.target.value;
+                                                form.setValue(`items.${idx}.size`, val, {
+                                                  shouldValidate: true,
+                                                });
+                                                if (val !== "Custom") {
+                                                  const dimMatch =
+                                                    typeof val === "string"
+                                                      ? val.match(
+                                                          /^(\d+(?:\.\d+)?)\s*[xX*×]\s*(\d+(?:\.\d+)?)$/
+                                                        )
+                                                      : null;
+                                                  if (dimMatch) {
+                                                    const d1 = Number(dimMatch[1]);
+                                                    const d2 = Number(dimMatch[2]);
+                                                    const u =
+                                                      form.watch(`items.${idx}.customUnit`) || "ft";
+                                                    const sqft = Math.round(d1 * d2 * 100) / 100;
+                                                    form.setValue(`items.${idx}.customWidth`, d2, {
+                                                      shouldValidate: true,
+                                                    });
+                                                    form.setValue(`items.${idx}.customHeight`, d1, {
+                                                      shouldValidate: true,
+                                                    });
+                                                    form.setValue(
+                                                      `items.${idx}.customSize`,
+                                                      `${d1}×${d2} ${u}${
+                                                        sqft > 0 ? ` (${sqft} sq.ft)` : ""
+                                                      }`,
+                                                      { shouldValidate: true }
+                                                    );
+                                                  } else {
+                                                    form.setValue(`items.${idx}.customSize`, "");
+                                                    form.setValue(`items.${idx}.customWidth`, "");
+                                                    form.setValue(`items.${idx}.customHeight`, "");
+                                                  }
+                                                  form.setValue(
+                                                    `items.${idx}.customPriceAdded`,
+                                                    false
+                                                  );
+
+                                                  const matchedSize = currentSizes.find((sz) =>
+                                                    typeof sz === "object"
+                                                      ? sz.size === val
+                                                      : sz === val
+                                                  );
+                                                  if (
+                                                    matchedSize &&
+                                                    typeof matchedSize === "object" &&
+                                                    matchedSize.price !== undefined &&
+                                                    matchedSize.price !== null &&
+                                                    Number(matchedSize.price) > 0
+                                                  ) {
+                                                    form.setValue(
+                                                      `items.${idx}.price`,
+                                                      Number(matchedSize.price) || 0,
+                                                      { shouldValidate: true }
+                                                    );
+                                                  } else if (form.watch(`items.${idx}.customRate`)) {
+                                                    form.setValue(
+                                                      `items.${idx}.price`,
+                                                      Number(form.watch(`items.${idx}.customRate`)) ||
+                                                        0,
+                                                      { shouldValidate: true }
+                                                    );
+                                                  }
+                                                } else {
+                                                  const w = form.watch(`items.${idx}.customWidth`);
+                                                  const h = form.watch(`items.${idx}.customHeight`);
+                                                  const u =
+                                                    form.watch(`items.${idx}.customUnit`) || "ft";
+                                                  const r =
+                                                    Number(form.watch(`items.${idx}.customRate`)) ||
+                                                    Number(form.watch(`items.${idx}.price`)) ||
+                                                    0;
+                                                  form.setValue(`items.${idx}.customRate`, r);
+                                                  recalcCustomPrice(idx, w, h, u, r);
+                                                }
+                                              }}
+                                            >
+                                              {currentSizes.map((sz, szIdx) => {
+                                                if (!sz) return null;
+                                                const szPrice =
+                                                  typeof sz === "object" ? sz.price : undefined;
+                                                const szLabel =
+                                                  typeof sz === "object"
+                                                    ? szPrice !== undefined &&
+                                                      szPrice !== null &&
+                                                      Number(szPrice) > 0
+                                                      ? `${sz.size || "Standard"} (₹${szPrice})`
+                                                      : sz.size || "Standard"
+                                                    : String(sz);
+                                                const szVal =
+                                                  typeof sz === "object"
+                                                    ? sz?.size || `size-${szIdx}`
+                                                    : String(sz);
+                                                if (!szVal) return null;
+                                                return (
+                                                  <MenuItem key={`${szVal}-${szIdx}`} value={szVal}>
+                                                    {szLabel}
+                                                  </MenuItem>
+                                                );
+                                              })}
+                                              {currentSizes.length === 0 && (
+                                                <MenuItem value="Standard">
+                                                  Standard{" "}
+                                                  {form.watch(`items.${idx}.customRate`)
+                                                    ? `(₹${form.watch(`items.${idx}.customRate`)})`
+                                                    : ""}
+                                                </MenuItem>
+                                              )}
+                                              <MenuItem value="Custom">
+                                                Custom (Enter Dimensions)
+                                              </MenuItem>
+                                            </Select>
+                                          </Grid>
+
+                                          <Grid size={{ xs: 12, md: 2 }}>
+                                            <FieldLabel htmlFor={`event-qty-${idx}`}>
+                                              Quantity *
+                                            </FieldLabel>
+                                            <TextField
+                                              id={`event-qty-${idx}`}
+                                              size="small"
+                                              fullWidth
+                                              type="number"
+                                              slotProps={{ htmlInput: { min: 1 } }}
+                                              {...form.register(`items.${idx}.quantity`, {
+                                                valueAsNumber: true,
+                                              })}
+                                            />
+                                          </Grid>
+
+                                          <Grid size={{ xs: 12, md: 2 }}>
+                                            <FieldLabel htmlFor={`event-price-${idx}`}>
+                                              Unit Price (₹) *
+                                            </FieldLabel>
+                                            <TextField
+                                              id={`event-price-${idx}`}
+                                              size="small"
+                                              fullWidth
+                                              type="number"
+                                              disabled
+                                              slotProps={{
+                                                htmlInput: { min: 0, step: 0.01, tabIndex: -1 },
+                                              }}
+                                              {...form.register(`items.${idx}.price`, {
+                                                valueAsNumber: true,
+                                              })}
+                                            />
+                                          </Grid>
+
+                                          <Grid size={{ xs: 12, md: 5 }}>
+                                            <FieldLabel htmlFor={`item-attachment-${idx}`}>
+                                              Approved Draft *
+                                            </FieldLabel>
+                                            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                                              <input
+                                                id={`item-attachment-${idx}`}
+                                                type="file"
+                                                aria-label="Attach approved draft"
+                                                style={{ display: "none" }}
+                                                onChange={(e) =>
+                                                  handleItemFileChange(
+                                                    idx,
+                                                    e.target.files?.[0] || null
+                                                  )
+                                                }
+                                              />
+                                              <Button
+                                                type="button"
+                                                fullWidth
+                                                size="medium"
+                                                variant={currentAttachment ? "contained" : "outlined"}
+                                                color={
+                                                  attachmentErr
+                                                    ? "error"
+                                                    : currentAttachment
+                                                      ? "success"
+                                                      : "primary"
+                                                }
+                                                startIcon={
+                                                  currentAttachment ? (
+                                                    <CheckOutlined fontSize="small" />
+                                                  ) : (
+                                                    <FileUploadOutlined fontSize="small" />
+                                                  )
+                                                }
+                                                sx={{
+                                                  justifyContent: "flex-start",
+                                                  textTransform: "none",
+                                                  overflow: "hidden",
+                                                  textOverflow: "ellipsis",
+                                                  whiteSpace: "nowrap",
+                                                }}
+                                                onClick={() => {
+                                                  document
+                                                    .getElementById(`item-attachment-${idx}`)
+                                                    ?.click();
+                                                }}
+                                              >
+                                                {currentAttachment
+                                                  ? currentAttachment.filename || "Draft attached"
+                                                  : "Attach approved draft"}
+                                              </Button>
+
+                                              {currentAttachment && (
+                                                <IconButton
+                                                  size="small"
+                                                  color="error"
+                                                  title="Remove attached file"
+                                                  onClick={() => {
+                                                    handleItemFileChange(idx, null);
+                                                    const inputEl = document.getElementById(
+                                                      `item-attachment-${idx}`
+                                                    );
+                                                    if (inputEl) inputEl.value = "";
+                                                  }}
+                                                >
+                                                  <DeleteOutlineOutlined fontSize="small" />
+                                                </IconButton>
+                                              )}
+                                            </Stack>
+                                            <Typography
+                                              variant="caption"
+                                              color="text.secondary"
+                                              display="block"
+                                              sx={{ mt: 0.5 }}
+                                            >
+                                              Max 2MB per document (PDF or Image)
+                                            </Typography>
+                                            {attachmentErr && (
+                                              <FormHelperText error>
+                                                {attachmentErr.message ||
+                                                  "Attach approved draft is required"}
+                                              </FormHelperText>
+                                            )}
+                                          </Grid>
+                                        </Grid>
+
+                                        {currentSizeVal === "Custom" && (
+                                          <Paper
+                                            variant="outlined"
+                                            sx={{ p: 1.5, bgcolor: "action.hover" }}
+                                          >
+                                            <Stack spacing={1.5}>
+                                              <Stack
+                                                direction="row"
+                                                sx={{
+                                                  alignItems: "center",
+                                                  justifyContent: "space-between",
+                                                }}
+                                              >
+                                                <Typography
+                                                  variant="caption"
+                                                  fontWeight={600}
+                                                  color="text.secondary"
+                                                >
+                                                  Custom Dimensions & Sizing
+                                                </Typography>
+                                                <Stack
+                                                  direction="row"
+                                                  spacing={1}
+                                                  sx={{ alignItems: "center" }}
+                                                >
+                                                  <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                  >
+                                                    Unit:
+                                                  </Typography>
+                                                  <Select
+                                                    size="small"
+                                                    value={form.watch(`items.${idx}.customUnit`) || "ft"}
+                                                    onChange={(e) => {
+                                                      const newUnit = e.target.value;
+                                                      form.setValue(
+                                                        `items.${idx}.customUnit`,
+                                                        newUnit
+                                                      );
+                                                      recalcCustomPrice(
+                                                        idx,
+                                                        form.watch(`items.${idx}.customWidth`),
+                                                        form.watch(`items.${idx}.customHeight`),
+                                                        newUnit,
+                                                        form.watch(`items.${idx}.customRate`)
+                                                      );
+                                                    }}
+                                                  >
+                                                    <MenuItem value="ft">Feet (ft)</MenuItem>
+                                                    <MenuItem value="inch">Inches (in)</MenuItem>
+                                                  </Select>
+                                                </Stack>
+                                              </Stack>
+
+                                              <Grid container spacing={1.5}>
+                                                <Grid size={{ xs: 12, sm: 4 }}>
+                                                  <FieldLabel>Length / Height</FieldLabel>
+                                                  <TextField
+                                                    size="small"
+                                                    fullWidth
+                                                    type="number"
+                                                    placeholder="Length"
+                                                    slotProps={{ htmlInput: { min: 0.1, step: 0.1 } }}
+                                                    value={form.watch(`items.${idx}.customHeight`) ?? ""}
+                                                    onChange={(e) => {
+                                                      const val = e.target.value;
+                                                      form.setValue(`items.${idx}.customHeight`, val);
+                                                      recalcCustomPrice(
+                                                        idx,
+                                                        form.watch(`items.${idx}.customWidth`),
+                                                        val,
+                                                        form.watch(`items.${idx}.customUnit`) ||
+                                                          "ft",
+                                                        form.watch(`items.${idx}.customRate`)
+                                                      );
+                                                    }}
+                                                  />
+                                                </Grid>
+
+                                                <Grid size={{ xs: 12, sm: 4 }}>
+                                                  <FieldLabel>Width</FieldLabel>
+                                                  <TextField
+                                                    size="small"
+                                                    fullWidth
+                                                    type="number"
+                                                    placeholder="Width"
+                                                    slotProps={{ htmlInput: { min: 0.1, step: 0.1 } }}
+                                                    value={form.watch(`items.${idx}.customWidth`) ?? ""}
+                                                    onChange={(e) => {
+                                                      const val = e.target.value;
+                                                      form.setValue(`items.${idx}.customWidth`, val);
+                                                      recalcCustomPrice(
+                                                        idx,
+                                                        val,
+                                                        form.watch(`items.${idx}.customHeight`),
+                                                        form.watch(`items.${idx}.customUnit`) ||
+                                                          "ft",
+                                                        form.watch(`items.${idx}.customRate`)
+                                                      );
+                                                    }}
+                                                  />
+                                                </Grid>
+
+                                                <Grid size={{ xs: 12, sm: 4 }}>
+                                                  <FieldLabel>
+                                                    Rate / sq.{form.watch(`items.${idx}.customUnit`) || "ft"} (₹)
+                                                  </FieldLabel>
+                                                  <TextField
+                                                    size="small"
+                                                    fullWidth
+                                                    type="number"
+                                                    disabled
+                                                    placeholder="Rate"
+                                                    slotProps={{ htmlInput: { tabIndex: -1 } }}
+                                                    value={form.watch(`items.${idx}.customRate`) ?? ""}
+                                                  />
+                                                </Grid>
+                                              </Grid>
+
+                                              {(() => {
+                                                const w =
+                                                  Number(form.watch(`items.${idx}.customWidth`)) ||
+                                                  0;
+                                                const h =
+                                                  Number(form.watch(`items.${idx}.customHeight`)) ||
+                                                  0;
+                                                const u =
+                                                  form.watch(`items.${idx}.customUnit`) || "ft";
+                                                const r =
+                                                  Number(form.watch(`items.${idx}.customRate`)) ||
+                                                  0;
+                                                if (w > 0 && h > 0) {
+                                                  const sqft =
+                                                    u === "inch"
+                                                      ? Math.round(((w * h) / 144) * 100) / 100
+                                                      : Math.round(w * h * 100) / 100;
+                                                  const calculatedPrice =
+                                                    r > 0 ? (sqft * r).toFixed(2) : 0;
+                                                  return (
+                                                    <Paper variant="outlined" sx={{ p: 1.25 }}>
+                                                      <Stack
+                                                        direction="row"
+                                                        sx={{
+                                                          alignItems: "center",
+                                                          justifyContent: "space-between",
+                                                          flexWrap: "wrap",
+                                                          gap: 1,
+                                                        }}
+                                                      >
+                                                        <Typography variant="caption" color="primary">
+                                                          Area: <strong>{sqft} sq.ft</strong> ({h}{" "}
+                                                          × {w} {u})
+                                                        </Typography>
+                                                        <Typography variant="caption" color="primary">
+                                                          {r > 0
+                                                            ? `@ ₹${r}/sq.${u} = ₹${calculatedPrice}`
+                                                            : `Base rate: ₹${r}`}
+                                                        </Typography>
+                                                      </Stack>
+                                                    </Paper>
+                                                  );
+                                                }
+                                                return (
+                                                  <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                    fontStyle="italic"
+                                                  >
+                                                    Enter length and width to calculate sq.ft area
+                                                    and pricing.
+                                                  </Typography>
+                                                );
+                                              })()}
+                                            </Stack>
+                                          </Paper>
+                                        )}
+
+                                        <Box sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}>
+                                          <Typography variant="caption" color="text.secondary">
+                                            Configuration Subtotal:{" "}
+                                            <Box
+                                              component="strong"
+                                              sx={{ color: "text.primary" }}
+                                            >
+                                              ₹
+                                              {(
+                                                (Number(form.watch(`items.${idx}.quantity`)) || 0) *
+                                                (Number(form.watch(`items.${idx}.price`)) || 0)
+                                              ).toFixed(2)}
+                                            </Box>
+                                          </Typography>
+                                        </Box>
+                                      </Stack>
+                                    </Paper>
+                                  );
+                                })}
+
+                                <Box>
+                                  <Button
+                                    type="button"
+                                    variant="outlined"
+                                    size="small"
+                                    startIcon={<AddOutlined fontSize="small" />}
+                                    onClick={() => handleAddServiceInstance(service.name, sId)}
+                                  >
+                                    Add {service.name}
+                                  </Button>
+                                </Box>
+                              </Stack>
+                            </Box>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                </Paper>
               )}
-            </div>
+            </Stack>
 
-            <Separator />
+            <Divider />
 
-            {/* Section 3: Funding Allocation */}
-            <div className="space-y-4">
-              <div className="flex justify-end p-2.5 bg-muted/40 rounded border">
-                <span className="text-sm font-bold">
-                  Estimated Items Total: ₹{totalCost.toFixed(2)}
-                </span>
-              </div>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 1.5,
+                bgcolor: "action.hover",
+                display: "flex",
+                justifyContent: "flex-end",
+              }}
+            >
+              <Typography variant="body2" fontWeight={700}>
+                Estimated Items Total: ₹{totalCost.toFixed(2)}
+              </Typography>
+            </Paper>
 
-              <h3 className="text-base font-semibold text-primary">3. Funding Allocation</h3>
-              <p className="text-xs text-muted-foreground">
-                Select whether this Event Order is funded through Department budget or Self Support. Whichever source is selected covers the full order amount.
-              </p>
+            <FundingAllocationSection
+              form={form}
+              fundingMethod={watchedFundingMethod}
+              totalCost={totalCost}
+              description="Select whether this Event Order is funded through Department budget or Self Support. Whichever source is selected covers the full order amount."
+              managementLabel="Management"
+              departmentCardTitle="Management"
+              selfSupportCardTitle="Self Support"
+              selectId="event-funding-method"
+              selectPlaceholder="Select funding source"
+            />
 
-              <FormField
-                control={form.control}
-                name="fundingMethod"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Funding Source *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select funding source" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="department">Management </SelectItem>
-                        <SelectItem value="self_support">Self Support</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <Divider />
 
-              {watchedFundingMethod === "department" && (
-                <div className="p-4 rounded-lg border bg-muted/30 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Management
-                    </span>
-                    <p className="text-xl font-bold text-primary mt-1">
-                      ₹{totalCost.toFixed(2)}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      100% full amount allocated from department budget.
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="text-xs font-medium">
-                    Full Department Coverage
-                  </Badge>
-                </div>
-              )}
-
-              {watchedFundingMethod === "self_support" && (
-                <div className="p-4 rounded-lg border bg-muted/30 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Self Support
-                    </span>
-                    <p className="text-xl font-bold text-primary mt-1">
-                      ₹{totalCost.toFixed(2)}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      100% full amount covered through self support.
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="text-xs font-medium">
-                    Full Self Support Coverage
-                  </Badge>
-                </div>
-              )}
-
-              
-            </div>
-
-            <Separator />
-
-
-            {/* Submit Action */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button type="button" variant="outline" onClick={onCancel || (() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/event-order`))}>
+            <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end", pt: 1 }}>
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={
+                  onCancel ||
+                  (() =>
+                    navigate(
+                      user?.role === "department_admin"
+                        ? "/department_admin/"
+                        : `/${user?.role}/event-order`
+                    ))
+                }
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" variant="contained" disabled={submitting}>
                 {submitting ? "Submitting Event Order..." : "Create Event Order"}
               </Button>
-            </div>
-          </form>
-        </Form>
+            </Stack>
+          </Stack>
+        </Box>
       </CardContent>
-      <Dialog
-        open={Boolean(draftOrder)}
-        onOpenChange={(open) => {
-          if (!open) closeDraftDialog();
-        }}
-      >
-        <DialogContent className="max-w-lg" showCloseButton={!submitting}>
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-3">
-              <DialogTitle>Draft Event Order</DialogTitle>
-              <Badge variant="outline">
-                {(draftOrder?.status || "draft").replace(/_/g, " ").toUpperCase()}
-              </Badge>
-            </div>
-            <DialogDescription>
-              Your Event Order has been saved as a draft. Review it below, then submit it for approval.
-            </DialogDescription>
-          </DialogHeader>
 
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3">
-              <div>
-                <span className="block text-xs text-muted-foreground">Event Name</span>
-                <span className="font-medium">{draftOrder?.eventName || "-"}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Event Date</span>
-                <span className="font-medium">
-                  {formatdate(draftOrder?.eventStartDate || draftOrder?.eventDate)}
-                </span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Department</span>
-                <span className="font-medium">{draftOrder?.department?.name || deptName}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Branch / Campus</span>
-                <span className="font-medium">{draftOrder?.branch?.name || branchName}</span>
-              </div>
-              <div className="col-span-2">
-                <span className="block text-xs text-muted-foreground">Assigned Shops</span>
-                <span className="font-medium">{draftOrder?.shop?.name || "All Shops"}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between font-medium">
-                <span>Services & Items</span>
-                <span>
-                  Total: ₹
-                  {(draftOrder?.items || [])
-                    .reduce(
-                      (sum, item) =>
-                        sum + (Number(item?.quantity) || 0) * (Number(item?.price) || 0),
-                      0
-                    )
-                    .toFixed(2)}
-                </span>
-              </div>
-              <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border p-3">
-                {(draftOrder?.items || []).map((item, index) => (
-                  <div key={`${item.item || item.name}-${index}`} className="flex justify-between gap-3">
-                    <span>
-                      {item.name || "Order item"}
-                      {item.size || item.customSize ? ` (${item.customSize || item.size})` : ""}
-                      {" "}× {item.quantity || 1}
-                    </span>
-                    <span className="shrink-0">
-                      ₹{((Number(item.price) || 0) * (Number(item.quantity) || 1)).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeDraftDialog} disabled={submitting}>
-              Keep as Draft
-            </Button>
-            <Button type="button" onClick={submitDraft} disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit for Approval"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DraftOrderReviewDialog
+        draftOrder={draftOrder}
+        submitting={submitting}
+        onClose={closeDraftDialog}
+        onSubmitDraft={submitDraft}
+        title="Draft Event Order"
+        description="Your Event Order has been saved as a draft. Review it below, then submit it for approval."
+        firstLabel="Event Name"
+        firstValue={draftOrder?.eventName || "-"}
+        secondLabel="Event Date"
+        secondValue={formatdate(draftOrder?.eventStartDate || draftOrder?.eventDate)}
+        deptName={deptName}
+        branchName={branchName}
+        itemsTitle="Services & Items"
+        showItemSize
+      />
     </Card>
   );
 }
@@ -1581,12 +2189,10 @@ function EventOrderForm({
 // ==========================================
 function XeroxOrderForm({
   user,
-  isSuperAdmin,
   userBranchId,
   userDeptId,
   branches,
   departments,
-  shops,
   searchProducts,
   collegeEmail = "srmxerox@srmist.edu.in",
   onSubmitSuccess,
@@ -1642,26 +2248,13 @@ function XeroxOrderForm({
     }
   }, [user, userBranchId, userDeptId, branches, departments, form]);
 
-  const branchName =
-    user?.branch?.name ||
-    user?.branchObj?.name ||
-    user?.department?.branch?.name ||
-    user?.department?.branchObj?.name ||
-    branches.find((b) => String(b._id || b.id) === String(user?.branch?._id || user?.branch?.id || user?.branch || userBranchId))?.name ||
-    (typeof user?.branch === "string" && !user?.branch.match(/^[0-9a-fA-F]{24}$/) && user?.branch.trim() ? user.branch : "") ||
-    user?.branchName ||
-    (branches[0]?.name || "Main Campus");
-
-  const deptName =
-    user?.department?.name ||
-    user?.dept?.name ||
-    user?.departmentObj?.name ||
-    user?.department?.dept_name ||
-    departments.find((d) => String(d._id || d.id) === String(user?.department?._id || user?.department?.id || user?.department || userDeptId))?.name ||
-    (typeof user?.department === "string" && !user?.department.match(/^[0-9a-fA-F]{24}$/) && user?.department.trim() ? user.department : "") ||
-    user?.departmentName ||
-    user?.deptName ||
-    (departments[0]?.name || "Department Requisition");
+  const { branchName, deptName } = resolveBranchAndDeptNames(
+    user,
+    userBranchId,
+    userDeptId,
+    branches,
+    departments
+  );
 
   const { fields: itemFields, append: appendItem, remove: removeItem } = useFieldArray({
     control: form.control,
@@ -1691,13 +2284,20 @@ function XeroxOrderForm({
 
     if (altSizeObj) {
       nextSize = typeof altSizeObj === "object" ? altSizeObj.size : altSizeObj;
-      if (typeof altSizeObj === "object" && altSizeObj.price !== undefined && altSizeObj.price !== null) {
+      if (
+        typeof altSizeObj === "object" &&
+        altSizeObj.price !== undefined &&
+        altSizeObj.price !== null
+      ) {
         nextPrice = Number(altSizeObj.price) || 0;
       }
     } else if (availableSizes.length > 0) {
       const first = availableSizes[0];
       nextSize = typeof first === "object" ? first.size : first;
-      nextPrice = typeof first === "object" && first.price !== undefined ? Number(first.price) || 0 : Number(row.price) || 0;
+      nextPrice =
+        typeof first === "object" && first.price !== undefined
+          ? Number(first.price) || 0
+          : Number(row.price) || 0;
     }
 
     appendItem({
@@ -1716,7 +2316,8 @@ function XeroxOrderForm({
     setSubmitting(true);
     try {
       const payload = { ...data };
-      const isDept = payload.fundingMethod === "department" || payload.fundingMethod === "management";
+      const isDept =
+        payload.fundingMethod === "department" || payload.fundingMethod === "management";
       if (isDept) {
         payload.managementAmount = totalCost;
         payload.self_supports = [];
@@ -1739,10 +2340,12 @@ function XeroxOrderForm({
       if (createdDraft) {
         setDraftOrder(createdDraft);
       } else {
-        toast.error("The draft was created but its details could not be loaded. Check the Xerox orders list.");
+        toast.error(
+          "The draft was created but its details could not be loaded. Check the Xerox orders list."
+        );
         onSubmitSuccess();
       }
-    } catch (err) {
+    } catch {
       // Error handled by CRUD layer
     } finally {
       setSubmitting(false);
@@ -1765,7 +2368,7 @@ function XeroxOrderForm({
     try {
       await xeroxOrders.submit(draftOrderId);
       closeDraftDialog();
-    } catch (err) {
+    } catch {
       // Error handled by CRUD layer
     } finally {
       setSubmitting(false);
@@ -1776,13 +2379,15 @@ function XeroxOrderForm({
     console.error("Xerox Order validation errors:", errors);
     const msgs = [];
     if (errors.purpose) msgs.push(errors.purpose.message || "Work Title / Purpose is required");
-    if (errors.attachmentEmail) msgs.push(errors.attachmentEmail.message || "Valid email is required");
+    if (errors.attachmentEmail)
+      msgs.push(errors.attachmentEmail.message || "Valid email is required");
     if (errors.items) {
       if (typeof errors.items.message === "string") {
         msgs.push(errors.items.message);
       } else if (Array.isArray(errors.items)) {
         errors.items.forEach((itemErr, idx) => {
-          if (itemErr?.item) msgs.push(`Item #${idx + 1}: Please select a product or service`);
+          if (itemErr?.item)
+            msgs.push(`Item #${idx + 1}: Please select a product or service`);
         });
       }
     }
@@ -1790,269 +2395,299 @@ function XeroxOrderForm({
   };
 
   return (
-    <Card className="border shadow-sm">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <IconPrinter className="size-5 text-primary" /> Xerox Order 
-            </CardTitle>
-            <CardDescription>
-              For standard xerox, print services, lab manuals, notes, and department materials.
-            </CardDescription>
-          </div>
-          <Badge variant="outline" className="text-xs">
-            Standard Xerox Requisition
-          </Badge>
-        </div>
-      </CardHeader>
+    <Card variant="outlined">
+      <CardHeader
+        title={
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <PrintOutlined color="primary" fontSize="small" />
+            <Typography variant="h6" fontWeight={700}>
+              Xerox Order
+            </Typography>
+          </Stack>
+        }
+        subheader="For standard xerox, print services, lab manuals, notes, and department materials."
+        action={
+          <Chip
+            label="Standard Xerox Requisition"
+            size="small"
+            variant="outlined"
+            sx={{ mt: 0.5 }}
+          />
+        }
+      />
 
       <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
-            {/* Note: Send approved design copies */}
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <IconAlertCircle className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-              <p className="text-xs leading-relaxed">
-                <span className="font-semibold">NOTE:</span> Send your approved design copies to{" "}
-                <a
-                  href={`mailto:${collegeEmail}`}
-                  className="font-semibold underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-100"
-                >
-                  {collegeEmail}
-                </a>
-                .
-              </p>
-            </div>
+        <Box component="form" onSubmit={form.handleSubmit(onSubmit, onInvalid)}>
+          <Stack spacing={3}>
+            <CollegeEmailNote collegeEmail={collegeEmail} />
 
-            {/* General Info */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <Label className="text-xs mb-1.5 block font-medium">Branch / Campus</Label>
-                <Input
-                  readOnly
-                  disabled
-                  value={branchName}
-                  className="bg-muted/40 font-medium cursor-default focus-visible:ring-0 select-none text-foreground"
-                />
-                <Input type="hidden" {...form.register("branch")} />
-              </div>
+            <BranchDeptEmailRow
+              form={form}
+              branchName={branchName}
+              deptName={deptName}
+              emailLabel="Enter your E-mail"
+              emailPlaceholder="Enter your E-mail"
+              emailFieldId="xerox-attachment-email"
+            />
 
-              <div>
-                <Label className="text-xs mb-1.5 block font-medium">Department</Label>
-                <Input
-                  readOnly
-                  disabled
-                  value={deptName}
-                  className="bg-muted/40 font-medium cursor-default focus-visible:ring-0 select-none text-foreground"
-                />
-                <Input type="hidden" {...form.register("department")} />
-              </div>
+            <Divider />
 
-              <FormField
-                control={form.control}
-                name="attachmentEmail"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Enter your E-mail</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter your E-mail" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <Separator />
-
-            {/* Request Details (No Referral Number, No Approved Date) */}
-            <div className="space-y-4">
-              <h3 className="text-base font-semibold text-primary">1.Purpose</h3>
-              <FormField
+            {/* 1. Purpose */}
+            <Stack spacing={2}>
+              <Typography variant="subtitle1" fontWeight={600} color="primary">
+                1.Purpose
+              </Typography>
+              <Controller
                 control={form.control}
                 name="purpose"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Purpose of the Order</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Exam Question Paper Printing" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                render={({ field, fieldState }) => (
+                  <Box>
+                    <FieldLabel htmlFor="xerox-purpose-input">
+                      Purpose of the Order
+                    </FieldLabel>
+                    <TextField
+                      id="xerox-purpose-input"
+                      size="small"
+                      fullWidth
+                      placeholder="e.g. Exam Question Paper Printing"
+                      {...field}
+                      error={Boolean(fieldState.error)}
+                      helperText={fieldState.error?.message}
+                    />
+                  </Box>
                 )}
               />
-            </div>
+            </Stack>
 
-            <Separator />
+            <Divider />
 
-            {/* Products & Services (Search via BillingItemSearchCombobox + Quantity) */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-primary">2. Select Service</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Search and select services and specify quantities.
-                  </p>
-                </div>
-              </div>
+            {/* 2. Select Service */}
+            <Stack spacing={2}>
+              <Box>
+                <Typography variant="subtitle1" fontWeight={600} color="primary">
+                  2. Select Service
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Search and select services and specify quantities.
+                </Typography>
+              </Box>
 
-              <div className="space-y-3">
+              <Stack spacing={1.5}>
                 {itemFields.map((field, idx) => {
                   const currentPrice = Number(form.watch(`items.${idx}.price`)) || 0;
                   const currentQty = Number(form.watch(`items.${idx}.quantity`)) || 0;
                   const itemSubtotal = currentPrice * currentQty;
+                  const itemName = form.watch(`items.${idx}.name`);
+                  const itemSizes = form.watch(`items.${idx}.sizes`) || [];
+                  const hasSizes = itemSizes.length > 0;
+                  const itemErr = form.formState.errors?.items?.[idx]?.item;
 
                   return (
-                    <div key={field.id} className="p-4 rounded-lg border bg-muted/20 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-xs text-primary">Item #{idx + 1}</span>
-                          {form.watch(`items.${idx}.name`) && (
-                            <span className="text-xs font-medium text-foreground truncate max-w-[200px]">
-                              — {form.watch(`items.${idx}.name`)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {form.watch(`items.${idx}.name`) && (form.watch(`items.${idx}.sizes`) || []).length > 0 && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-xs text-primary border-primary/30 hover:bg-primary/5 px-2.5 gap-1"
-                              onClick={() => handleAddAnotherXerox(idx)}
-                            >
-                              <IconPlus className="size-3.5" /> Add another size as separate item
-                            </Button>
-                          )}
-                          {itemFields.length > 1 && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive size-7"
-                              onClick={() => removeItem(idx)}
-                            >
-                              <IconTrash className="size-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const itemSizes = form.watch(`items.${idx}.sizes`) || [];
-                        const hasSizes = itemSizes.length > 0;
-
-                        return (
-                          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                            <div className={hasSizes ? "md:col-span-4" : "md:col-span-6"}>
-                              <Label className="text-xs mb-1.5 block">Search Product / Service *</Label>
-                              <BillingItemSearchCombobox
-                                value={form.watch(`items.${idx}.item`)}
-                                currentItemName={form.watch(`items.${idx}.name`)}
-                                searchProducts={searchProducts}
-                                queryParams={{ isWorkOrder: false, orderType: "XEROX_ORDER" }}
-                                onSelect={(selected) => {
-                                  const rawSizes = selected.sizes || selected.details?.sizes || [];
-                                  const itemSizes = Array.isArray(rawSizes) ? rawSizes : [];
-                                  let initialPrice = Number(selected.price) || 0;
-                                  let initialSize = "";
-                                  if (itemSizes.length > 0) {
-                                    const first = itemSizes[0];
-                                    initialSize = typeof first === "object" ? first.size : first;
-                                    if (typeof first === "object" && first.price !== undefined && first.price !== null) {
-                                      initialPrice = Number(first.price) || 0;
-                                    }
-                                  }
-
-                                  form.setValue(`items.${idx}.item`, selected._id || selected.id, { shouldValidate: true });
-                                  form.setValue(`items.${idx}.name`, selected.name, { shouldValidate: true });
-                                  form.setValue(`items.${idx}.type`, selected.type || "InventoryProduct", { shouldValidate: true });
-                                  form.setValue(`items.${idx}.price`, initialPrice, { shouldValidate: true });
-                                  form.setValue(`items.${idx}.size`, initialSize, { shouldValidate: true });
-                                  form.setValue(`items.${idx}.sizes`, itemSizes, { shouldValidate: true });
-                                }}
-                              />
-                              {form.formState.errors?.items?.[idx]?.item && (
-                                <p className="text-xs text-destructive mt-1">
-                                  {form.formState.errors.items[idx].item.message}
-                                </p>
-                              )}
-                            </div>
-
-                            {hasSizes && (
-                              <div className="md:col-span-3">
-                                <Label className="text-xs mb-1.5 block">Size / Option</Label>
-                                <Select
-                                  value={form.watch(`items.${idx}.size`) || undefined}
-                                  onValueChange={(val) => {
-                                    form.setValue(`items.${idx}.size`, val, { shouldValidate: true });
-                                    const allSizes = form.watch(`items.${idx}.sizes`) || [];
-                                    const matched = allSizes.find((sz) =>
-                                      typeof sz === "object" ? sz.size === val : sz === val
-                                    );
-                                    if (matched && typeof matched === "object" && matched.price !== undefined && matched.price !== null) {
-                                      form.setValue(`items.${idx}.price`, Number(matched.price) || 0, { shouldValidate: true });
-                                    }
-                                  }}
-                                >
-                                  <SelectTrigger className="h-9 text-xs bg-background">
-                                    <SelectValue placeholder="Select size" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {(form.watch(`items.${idx}.sizes`) || []).map((sz) => {
-                                      const szVal = typeof sz === "object" ? sz.size : sz;
-                                      const szPrice = typeof sz === "object" ? sz.price : undefined;
-                                      return (
-                                        <SelectItem key={szVal} value={szVal} className="text-xs">
-                                          {szVal} {szPrice !== undefined && szPrice !== null ? `(₹${szPrice})` : ""}
-                                        </SelectItem>
-                                      );
-                                    })}
-                                  </SelectContent>
-                                </Select>
-                              </div>
+                    <Paper key={field.id} variant="outlined" sx={{ p: 2, bgcolor: "action.hover" }}>
+                      <Stack spacing={2}>
+                        <Stack
+                          direction="row"
+                          sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}
+                        >
+                          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                            <Typography variant="caption" fontWeight={600} color="primary">
+                              Item #{idx + 1}
+                            </Typography>
+                            {itemName && (
+                              <Typography
+                                variant="caption"
+                                fontWeight={500}
+                                noWrap
+                                sx={{ maxWidth: 220 }}
+                              >
+                                — {itemName}
+                              </Typography>
                             )}
+                          </Stack>
 
-                            <div className={hasSizes ? "md:col-span-2" : "md:col-span-2"}>
-                              <Label className="text-xs mb-1.5 block">Unit Price</Label>
-                              <div className="h-9 px-3 py-2 rounded-md border bg-muted/40 text-xs font-semibold flex items-center select-none cursor-not-allowed">
-                                ₹{currentPrice.toFixed(2)}
-                              </div>
-                            </div>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                            {itemName && hasSizes && (
+                              <Button
+                                type="button"
+                                variant="outlined"
+                                size="small"
+                                startIcon={<AddOutlined fontSize="small" />}
+                                onClick={() => handleAddAnotherXerox(idx)}
+                              >
+                                Add another size as separate item
+                              </Button>
+                            )}
+                            {itemFields.length > 1 && (
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => removeItem(idx)}
+                              >
+                                <DeleteOutlineOutlined fontSize="small" />
+                              </IconButton>
+                            )}
+                          </Stack>
+                        </Stack>
 
-                            <div className={hasSizes ? "md:col-span-1" : "md:col-span-2"}>
-                              <Label htmlFor={`item-qty-${idx}`} className="text-xs mb-1.5 block">Quantity *</Label>
-                              <Input
-                                id={`item-qty-${idx}`}
-                                type="number"
-                                min="1"
-                                className="h-9 text-xs"
-                                {...form.register(`items.${idx}.quantity`, { valueAsNumber: true })}
-                              />
-                            </div>
+                        <Grid container spacing={1.5} sx={{ alignItems: "flex-start" }}>
+                          <Grid size={{ xs: 12, md: hasSizes ? 4 : 6 }}>
+                            <FieldLabel>Search Product / Service *</FieldLabel>
+                            <BillingItemSearchCombobox
+                              value={form.watch(`items.${idx}.item`)}
+                              currentItemName={itemName}
+                              searchProducts={searchProducts}
+                              queryParams={{ isWorkOrder: false, orderType: "XEROX_ORDER" }}
+                              onSelect={(selected) => {
+                                const rawSizes = selected.sizes || selected.details?.sizes || [];
+                                const resolvedSizes = Array.isArray(rawSizes) ? rawSizes : [];
+                                let initialPrice = Number(selected.price) || 0;
+                                let initialSize = "";
+                                if (resolvedSizes.length > 0) {
+                                  const first = resolvedSizes[0];
+                                  initialSize =
+                                    typeof first === "object" ? first.size : first;
+                                  if (
+                                    typeof first === "object" &&
+                                    first.price !== undefined &&
+                                    first.price !== null
+                                  ) {
+                                    initialPrice = Number(first.price) || 0;
+                                  }
+                                }
 
-                            <div className="md:col-span-2">
-                              <Label className="text-xs mb-1.5 block">Subtotal</Label>
-                              <div className="h-9 px-3 py-2 rounded-md border bg-muted/40 text-xs font-bold text-primary flex items-center justify-between select-none">
-                                <span>₹{itemSubtotal.toFixed(2)}</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
+                                form.setValue(
+                                  `items.${idx}.item`,
+                                  selected._id || selected.id,
+                                  { shouldValidate: true }
+                                );
+                                form.setValue(`items.${idx}.name`, selected.name, {
+                                  shouldValidate: true,
+                                });
+                                form.setValue(
+                                  `items.${idx}.type`,
+                                  selected.type || "InventoryProduct",
+                                  { shouldValidate: true }
+                                );
+                                form.setValue(`items.${idx}.price`, initialPrice, {
+                                  shouldValidate: true,
+                                });
+                                form.setValue(`items.${idx}.size`, initialSize, {
+                                  shouldValidate: true,
+                                });
+                                form.setValue(`items.${idx}.sizes`, resolvedSizes, {
+                                  shouldValidate: true,
+                                });
+                              }}
+                            />
+                            {itemErr && (
+                              <FormHelperText error>{itemErr.message}</FormHelperText>
+                            )}
+                          </Grid>
+
+                          {hasSizes && (
+                            <Grid size={{ xs: 12, md: 3 }}>
+                              <FieldLabel htmlFor={`xerox-size-${idx}`}>
+                                Size / Option
+                              </FieldLabel>
+                              <Select
+                                id={`xerox-size-${idx}`}
+                                size="small"
+                                fullWidth
+                                displayEmpty
+                                value={form.watch(`items.${idx}.size`) || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  form.setValue(`items.${idx}.size`, val, {
+                                    shouldValidate: true,
+                                  });
+                                  const matched = itemSizes.find((sz) =>
+                                    typeof sz === "object" ? sz.size === val : sz === val
+                                  );
+                                  if (
+                                    matched &&
+                                    typeof matched === "object" &&
+                                    matched.price !== undefined &&
+                                    matched.price !== null
+                                  ) {
+                                    form.setValue(
+                                      `items.${idx}.price`,
+                                      Number(matched.price) || 0,
+                                      { shouldValidate: true }
+                                    );
+                                  }
+                                }}
+                              >
+                                {itemSizes.map((sz) => {
+                                  const szVal = typeof sz === "object" ? sz.size : sz;
+                                  const szPrice =
+                                    typeof sz === "object" ? sz.price : undefined;
+                                  return (
+                                    <MenuItem key={szVal} value={szVal}>
+                                      {szVal}{" "}
+                                      {szPrice !== undefined && szPrice !== null
+                                        ? `(₹${szPrice})`
+                                        : ""}
+                                    </MenuItem>
+                                  );
+                                })}
+                              </Select>
+                            </Grid>
+                          )}
+
+                          <Grid size={{ xs: 12, md: 2 }}>
+                            <FieldLabel>Unit Price</FieldLabel>
+                            <TextField
+                              size="small"
+                              fullWidth
+                              disabled
+                              value={`₹${currentPrice.toFixed(2)}`}
+                            />
+                          </Grid>
+
+                          <Grid size={{ xs: 12, md: hasSizes ? 1 : 2 }}>
+                            <FieldLabel htmlFor={`item-qty-${idx}`}>Quantity *</FieldLabel>
+                            <TextField
+                              id={`item-qty-${idx}`}
+                              size="small"
+                              fullWidth
+                              type="number"
+                              slotProps={{ htmlInput: { min: 1 } }}
+                              {...form.register(`items.${idx}.quantity`, {
+                                valueAsNumber: true,
+                              })}
+                            />
+                          </Grid>
+
+                          <Grid size={{ xs: 12, md: 2 }}>
+                            <FieldLabel>Subtotal</FieldLabel>
+                            <Paper
+                              variant="outlined"
+                              sx={{
+                                px: 1.5,
+                                height: 40,
+                                display: "flex",
+                                alignItems: "center",
+                                bgcolor: "background.paper",
+                              }}
+                            >
+                              <Typography variant="caption" fontWeight={700} color="primary">
+                                ₹{itemSubtotal.toFixed(2)}
+                              </Typography>
+                            </Paper>
+                          </Grid>
+                        </Grid>
+                      </Stack>
+                    </Paper>
                   );
                 })}
-              </div>
+              </Stack>
 
-              <div className="flex justify-end">
+              <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
+                  variant="outlined"
+                  size="small"
+                  startIcon={<AddOutlined fontSize="small" />}
                   onClick={() =>
                     appendItem({
                       type: "InventoryProduct",
@@ -2063,188 +2698,79 @@ function XeroxOrderForm({
                     })
                   }
                 >
-                  <IconPlus className="size-4" /> Add Item
+                  Add Item
                 </Button>
-              </div>
+              </Stack>
 
-              <div className="flex justify-end p-3 bg-muted/40 rounded-lg border">
-                <span className="text-sm font-bold">
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 1.5,
+                  bgcolor: "action.hover",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <Typography variant="body2" fontWeight={700}>
                   Total Order Amount: ₹{totalCost.toFixed(2)}
-                </span>
-              </div>
-            </div>
+                </Typography>
+              </Paper>
+            </Stack>
 
-            <Separator />
+            <Divider />
 
-            {/* Funding Allocation (Department or Self-Support) */}
-            <div className="space-y-4">
-              <h3 className="text-base font-semibold text-primary">3. Funding Allocation</h3>
-              <p className="text-xs text-muted-foreground">
-                Select whether this Xerox order is funded through Management budget or Self Support. Whichever source is selected covers the full order amount.
-              </p>
+            <FundingAllocationSection
+              form={form}
+              fundingMethod={watchedFundingMethod}
+              totalCost={totalCost}
+              description="Select whether this Xerox order is funded through Management budget or Self Support. Whichever source is selected covers the full order amount."
+              managementLabel="Management"
+              departmentCardTitle="Department Allocation"
+              selfSupportCardTitle="Self Support Allocation"
+              selectId="xerox-funding-method"
+              selectPlaceholder="Choose funding source"
+              showBalanceBanner
+            />
 
-              <FormField
-                control={form.control}
-                name="fundingMethod"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Funding Source *</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Choose funding source" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="department">Management</SelectItem>
-                        <SelectItem value="self_support">Self Support</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <Divider />
 
-              {watchedFundingMethod === "department" && (
-                <div className="p-4 rounded-lg border bg-muted/30 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Department Allocation
-                    </span>
-                    <p className="text-xl font-bold text-primary mt-1">
-                      ₹{totalCost.toFixed(2)}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      100% full amount allocated from department budget.
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="text-xs font-medium">
-                    Full Department Coverage
-                  </Badge>
-                </div>
-              )}
-
-              {watchedFundingMethod === "self_support" && (
-                <div className="p-4 rounded-lg border bg-muted/30 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Self Support Allocation
-                    </span>
-                    <p className="text-xl font-bold text-primary mt-1">
-                      ₹{totalCost.toFixed(2)}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      100% full amount covered through self support.
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="text-xs font-medium">
-                    Full Self Support Coverage
-                  </Badge>
-                </div>
-              )}
-
-              {/* Funding Balance Banner */}
-              <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300 text-xs flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <IconCheck className="size-4" />
-                  <span>
-                    Total Funding: <strong>₹{totalCost.toFixed(2)}</strong> (Full amount covered by {watchedFundingMethod === "self_support" ? "Self Support" : "Department"})
-                  </span>
-                </div>
-                <Badge variant="outline" className="border-emerald-500 text-emerald-700 dark:text-emerald-400 text-[10px]">
-                  Fully Covered
-                </Badge>
-              </div>
-            </div>
-
-            {/* Submit Action */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button type="button" variant="outline" onClick={onCancel || (() => navigate(user?.role === "department_admin" ? "/department_admin/" : `/${user?.role}/xerox-order`))}>
+            <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end", pt: 1 }}>
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={
+                  onCancel ||
+                  (() =>
+                    navigate(
+                      user?.role === "department_admin"
+                        ? "/department_admin/"
+                        : `/${user?.role}/xerox-order`
+                    ))
+                }
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" variant="contained" disabled={submitting}>
                 {submitting ? "Submitting Xerox Order..." : "Create Xerox Order"}
               </Button>
-            </div>
-          </form>
-        </Form>
+            </Stack>
+          </Stack>
+        </Box>
       </CardContent>
-      <Dialog
-        open={Boolean(draftOrder)}
-        onOpenChange={(open) => {
-          if (!open) closeDraftDialog();
-        }}
-      >
-        <DialogContent className="max-w-lg" showCloseButton={!submitting}>
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-3">
-              <DialogTitle>Draft Xerox Order</DialogTitle>
-              <Badge variant="outline">
-                {(draftOrder?.status || "draft").replace(/_/g, " ").toUpperCase()}
-              </Badge>
-            </div>
-            <DialogDescription>
-              Your order has been saved as a draft. Review it below, then submit it for approval.
-            </DialogDescription>
-          </DialogHeader>
 
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3">
-              <div>
-                <span className="block text-xs text-muted-foreground">Purpose</span>
-                <span className="font-medium">{draftOrder?.purpose || "-"}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Department</span>
-                <span className="font-medium">{draftOrder?.department?.name || deptName}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Branch / Campus</span>
-                <span className="font-medium">{draftOrder?.branch?.name || branchName}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-muted-foreground">Assigned Shops</span>
-                <span className="font-medium">{draftOrder?.shop?.name || "All Shops"}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between font-medium">
-                <span>Items</span>
-                <span>
-                  Total: ₹
-                  {(draftOrder?.items || [])
-                    .reduce(
-                      (sum, item) =>
-                        sum + (Number(item?.quantity) || 0) * (Number(item?.price) || 0),
-                      0
-                    )
-                    .toFixed(2)}
-                </span>
-              </div>
-              <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border p-3">
-                {(draftOrder?.items || []).map((item, index) => (
-                  <div key={`${item.item || item.name}-${index}`} className="flex justify-between gap-3">
-                    <span>{item.name || "Order item"} × {item.quantity || 1}</span>
-                    <span className="shrink-0">
-                      ₹{((Number(item.price) || 0) * (Number(item.quantity) || 1)).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeDraftDialog} disabled={submitting}>
-              Keep as Draft
-            </Button>
-            <Button type="button" onClick={submitDraft} disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit for Approval"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DraftOrderReviewDialog
+        draftOrder={draftOrder}
+        submitting={submitting}
+        onClose={closeDraftDialog}
+        onSubmitDraft={submitDraft}
+        title="Draft Xerox Order"
+        description="Your order has been saved as a draft. Review it below, then submit it for approval."
+        firstLabel="Purpose"
+        firstValue={draftOrder?.purpose || "-"}
+        deptName={deptName}
+        branchName={branchName}
+        itemsTitle="Items"
+      />
     </Card>
   );
 }

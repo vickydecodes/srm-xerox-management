@@ -11,7 +11,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import InventoryProduct from '@/pages/inventory-product/inventory-product';
 
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: ({
     data,
     loading,

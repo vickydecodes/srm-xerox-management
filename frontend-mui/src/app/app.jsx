@@ -1,7 +1,6 @@
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { BrowserRouter as Router } from 'react-router-dom';
 import { AuthProvider } from '@/core/contexts/auth.context';
 import { UIProvider } from '@/core/contexts/ui.context';
@@ -22,10 +21,8 @@ export default function App() {
             <AuthProvider>
               <UIProvider>
                 <ApiProvider>
-                  <TooltipProvider>
-                    <ScrollToTop />
-                    <AppRoutes />
-                  </TooltipProvider>
+                  <ScrollToTop />
+                  <AppRoutes />
                 </ApiProvider>
               </UIProvider>
             </AuthProvider>

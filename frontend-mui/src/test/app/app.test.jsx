@@ -28,14 +28,16 @@ vi.mock("@/core/contexts/api.context", () => ({
   useApi: () => ({}),
 }));
 
-vi.mock("@/components/ui/tooltip", () => ({
-  TooltipProvider: ({ children }) => (
-    <div data-testid="tooltip-provider">{children}</div>
+vi.mock("@/core/contexts/toast.context", () => ({
+  ToastProvider: ({ children }) => (
+    <div data-testid="toast-provider">{children}</div>
   ),
-}));
-
-vi.mock("@/components/ui/sonner", () => ({
-  Toaster: () => <div data-testid="toaster" />,
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  },
 }));
 
 vi.mock("@/core/utils/scrolltotop.util", () => ({
@@ -77,19 +79,14 @@ describe("App", () => {
     expect(screen.getByTestId("api-provider")).toBeInTheDocument();
   });
 
-  it("wraps the tree with TooltipProvider", () => {
+  it("wraps the tree with ToastProvider", () => {
     render(<App />);
-    expect(screen.getByTestId("tooltip-provider")).toBeInTheDocument();
+    expect(screen.getByTestId("toast-provider")).toBeInTheDocument();
   });
 
   it("renders ScrollToTop", () => {
     render(<App />);
     expect(screen.getByTestId("scroll-to-top")).toBeInTheDocument();
-  });
-
-  it("renders Toaster", () => {
-    render(<App />);
-    expect(screen.getByTestId("toaster")).toBeInTheDocument();
   });
 
   it("renders AppRoutes", () => {
@@ -100,17 +97,17 @@ describe("App", () => {
   it("nests providers in the correct order", () => {
     const { container } = render(<App />);
 
+    const toast = screen.getByTestId("toast-provider");
     const auth = screen.getByTestId("auth-provider");
     const ui = screen.getByTestId("ui-provider");
     const api = screen.getByTestId("api-provider");
-    const tooltip = screen.getByTestId("tooltip-provider");
     const routes = screen.getByTestId("app-routes");
 
-    // Auth > UI > Api > Tooltip > routes
+    // Toast > Auth > UI > Api > routes
+    expect(toast.contains(auth)).toBe(true);
     expect(auth.contains(ui)).toBe(true);
     expect(ui.contains(api)).toBe(true);
-    expect(api.contains(tooltip)).toBe(true);
-    expect(tooltip.contains(routes)).toBe(true);
+    expect(api.contains(routes)).toBe(true);
 
     // smoke: something rendered under root
     expect(container.firstChild).toBeTruthy();

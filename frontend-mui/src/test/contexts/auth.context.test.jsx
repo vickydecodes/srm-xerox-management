@@ -39,8 +39,8 @@ vi.mock("@/core/bridge/ui.ref", () => ({
   },
 }));
 
-vi.mock("sonner", () => ({
-  toast: {
+vi.mock("@/core/contexts/toast.context", () => ({
+  notify: {
     success: vi.fn(),
     error: vi.fn(),
   },
@@ -58,7 +58,7 @@ vi.mock("@/components/global/loader", () => ({
 import { AuthProvider, useAuth } from "@/core/contexts/auth.context";
 import { setupInterceptors } from "@/core/api/api.service";
 import { uiRef } from "@/core/bridge/ui.ref";
-import { toast } from "sonner";
+import { notify as toast } from "@/core/contexts/toast.context";
 import handleApiError from "@/core/errors/error.handler";
 
 // ---------- helpers ----------

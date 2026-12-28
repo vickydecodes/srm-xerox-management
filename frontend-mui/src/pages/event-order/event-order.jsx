@@ -1,12 +1,13 @@
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import DataTable from "@/components/ui/datatable";
-import { useApi } from "@/core/contexts/api.context";
-import { useLoader } from "@/core/hooks/useLoader";
-import { useAuth } from "@/core/contexts/auth.context";
-import { createbtn } from "@/core/utils/datatable.helper.util";
-import paginator from "@/core/utils/paginate.util";
-import sorter from "@/core/utils/sorter.util";
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Stack } from '@mui/material';
+import DataTable from '@/components/common/datatable';
+import { useApi } from '@/core/contexts/api.context';
+import { useLoader } from '@/core/hooks/useLoader';
+import { useAuth } from '@/core/contexts/auth.context';
+import { createbtn } from '@/core/utils/datatable.helper.util';
+import paginator from '@/core/utils/paginate.util';
+import sorter from '@/core/utils/sorter.util';
 
 export default function EventOrderPage() {
   const navigate = useNavigate();
@@ -17,37 +18,34 @@ export default function EventOrderPage() {
   const columns = eventOrders.useEventOrderColumns(eventOrders);
 
   const filters = [
-    { label: "Latest", action: (f) => eventOrders.filters.latest(f) },
-    { label: "Oldest", action: (f) => eventOrders.filters.oldest(f) },
+    { label: 'Latest', action: (f) => eventOrders.filters.latest(f) },
+    { label: 'Oldest', action: (f) => eventOrders.filters.oldest(f) },
   ];
 
   const customConfigs = [
     {
-      title: "Status",
+      title: 'Status',
       filters: [
+        { label: 'Draft', action: () => eventOrders.filters.where('status', 'draft') },
         {
-          label: "Draft",
-          action: () => eventOrders.filters.where("status", "draft"),
+          label: 'Pending Approval',
+          action: () => eventOrders.filters.where('status', 'pending'),
         },
         {
-          label: "Pending Approval",
-          action: () => eventOrders.filters.where("status", "pending"),
+          label: 'In Progress',
+          action: () => eventOrders.filters.where('status', 'in_progress'),
         },
         {
-          label: "In Progress",
-          action: () => eventOrders.filters.where("status", "in_progress"),
+          label: 'Ready for Pickup',
+          action: () => eventOrders.filters.where('status', 'ready_for_pickup'),
         },
         {
-          label: "Ready for Pickup",
-          action: () => eventOrders.filters.where("status", "ready_for_pickup"),
+          label: 'Delivered',
+          action: () => eventOrders.filters.where('status', 'delivered'),
         },
         {
-          label: "Delivered",
-          action: () => eventOrders.filters.where("status", "delivered"),
-        },
-        {
-          label: "Rejected",
-          action: () => eventOrders.filters.where("status", "rejected"),
+          label: 'Rejected',
+          action: () => eventOrders.filters.where('status', 'rejected'),
         },
       ],
     },
@@ -57,10 +55,10 @@ export default function EventOrderPage() {
     load(eventOrders);
   }, []);
 
-  const canCreate = role === "department_admin" || role === "super_admin";
+  const canCreate = role === 'department_admin' || role === 'super_admin';
 
   return (
-    <div className="space-y-4">
+    <Stack spacing={2}>
       <DataTable
         data={eventOrders.state}
         columns={columns}
@@ -68,7 +66,11 @@ export default function EventOrderPage() {
         searchPlaceholder="Search event orders by title..."
         create={
           canCreate
-            ? createbtn("Create Event Order", () => navigate(`/${role}/order-creation?tab=work-order`), true)
+            ? createbtn(
+                'Create Event Order',
+                () => navigate(`/${role}/order-creation?tab=work-order`),
+                true
+              )
             : null
         }
         manualPagination={true}
@@ -83,6 +85,6 @@ export default function EventOrderPage() {
         onPaginationChange={(p) => paginator(eventOrders, p)}
         onSortChange={(p) => sorter(eventOrders, p)}
       />
-    </div>
+    </Stack>
   );
 }

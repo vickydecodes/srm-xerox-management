@@ -18,8 +18,8 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/core/contexts/auth.context');
 
 const toastSuccess = vi.fn();
-vi.mock('sonner', () => ({
-  toast: { success: (...args) => toastSuccess(...args) },
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { success: (...args) => toastSuccess(...args) },
 }));
 
 const buildUser = (overrides = {}) => ({

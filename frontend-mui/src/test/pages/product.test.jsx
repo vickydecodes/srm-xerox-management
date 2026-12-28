@@ -14,7 +14,7 @@ vi.mock('@/core/contexts/api.context');
 vi.mock('@/core/hooks/useLoader');
 
 let lastDataTableProps = null;
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: (props) => {
     lastDataTableProps = props;
     return <div data-testid="datatable" />;

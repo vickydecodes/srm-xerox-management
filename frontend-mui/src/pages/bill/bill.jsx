@@ -1,23 +1,27 @@
-import DataTable from "@/components/ui/datatable";
-import { Button } from "@/components/ui/button";
-import { useApi } from "@/core/contexts/api.context";
-import { useLoader } from "@/core/hooks/useLoader";
-import { useUI } from "@/core/contexts/ui.context";
-import { DepartmentReportModal } from "@/modules/department/department-report.modal";
+import { useEffect } from 'react';
+import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import DataTable from '@/components/common/datatable';
+import { useApi } from '@/core/contexts/api.context';
+import { useLoader } from '@/core/hooks/useLoader';
+import { useUI } from '@/core/contexts/ui.context';
+import { DepartmentReportModal } from '@/modules/department/department-report.modal';
 import { notify as toast } from '@/core/contexts/toast.context';
-import { FileText } from "lucide-react";
-import paginator from "@/core/utils/paginate.util";
-import sorter from "@/core/utils/sorter.util";
-import { useEffect } from "react";
-import { useAuth } from "@/core/contexts/auth.context";
+import paginator from '@/core/utils/paginate.util';
+import sorter from '@/core/utils/sorter.util';
+import { useAuth } from '@/core/contexts/auth.context';
 
 export default function Bill() {
   const { bills } = useApi();
   const { user } = useAuth();
   const { openModal } = useUI();
-  const isSuperOrShop = user?.role === 'super_admin' || user?.role === 'shop_admin' || user?.role === 'staff';
+  const isSuperOrShop =
+    user?.role === 'super_admin' || user?.role === 'shop_admin' || user?.role === 'staff';
   const isDeptAdmin = user?.role === 'department_admin';
-  const deptId = typeof user?.department === 'object' ? user.department?._id || user.department?.id : user?.department;
+  const deptId =
+    typeof user?.department === 'object'
+      ? user.department?._id || user.department?.id
+      : user?.department;
 
   const handleOpenReport = () => {
     if (deptId) {
@@ -29,7 +33,6 @@ export default function Bill() {
 
   const { useBillColumns, state } = bills;
   const { load } = useLoader();
-
   const columns = useBillColumns(bills);
 
   const filters = [
@@ -55,7 +58,10 @@ export default function Bill() {
             filters: [
               { label: 'Cash', action: () => bills.filters.filterByField('paymentMethod', 'CASH') },
               { label: 'UPI', action: () => bills.filters.filterByField('paymentMethod', 'UPI') },
-              { label: 'Credit', action: () => bills.filters.filterByField('paymentMethod', 'CREDIT') },
+              {
+                label: 'Credit',
+                action: () => bills.filters.filterByField('paymentMethod', 'CREDIT'),
+              },
             ],
           },
         ]
@@ -67,33 +73,41 @@ export default function Bill() {
   }, []);
 
   return (
-    <div className="space-y-4">
+    <Stack spacing={2}>
       {isDeptAdmin && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 bg-card border border-border/60 rounded-lg shadow-2xs">
-          <div className="space-y-0.5">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <FileText className="size-4 text-primary" />
-              Department Bills & Expenditure
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Review and audit your department invoices, item counts, and counter spend.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            onClick={handleOpenReport}
-            className="flex items-center gap-2 text-xs font-semibold h-8 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
           >
-            <FileText className="size-3.5" />
-            Generate Report
-          </Button>
-        </div>
+            <Box>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <DescriptionOutlinedIcon fontSize="small" color="primary" />
+                <Typography variant="subtitle2" fontWeight={600}>
+                  Department Bills &amp; Expenditure
+                </Typography>
+              </Stack>
+              <Typography variant="caption" color="text.secondary">
+                Review and audit your department invoices, item counts, and counter spend.
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<DescriptionOutlinedIcon fontSize="small" />}
+              onClick={handleOpenReport}
+            >
+              Generate Report
+            </Button>
+          </Stack>
+        </Paper>
       )}
 
       <DataTable
         data={state}
         columns={columns}
-        searchKey={'code'}
+        searchKey="code"
         manualPagination={true}
         reset={bills.reset}
         loading={bills.loading.getAll}
@@ -116,6 +130,6 @@ export default function Bill() {
         onPaginationChange={(p) => paginator(bills, p)}
         onSortChange={(p) => sorter(bills, p)}
       />
-    </div>
+    </Stack>
   );
 }

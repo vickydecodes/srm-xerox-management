@@ -1,6 +1,5 @@
 import { useContext, createContext, useState, useCallback, useRef } from 'react';
 import {
-    Box,
     Button,
     Dialog as MuiDialog,
     DialogActions,
@@ -8,8 +7,6 @@ import {
     DialogContentText,
     DialogTitle,
 } from '@mui/material';
-// Temporary Radix Dialog root for unmigrated modal components (removed in Phase 4/7)
-import { Dialog } from '@/components/ui/dialog';
 import { notify } from '@/core/contexts/toast.context';
 import { uiRef } from '@/core/bridge/ui.ref';
 import { adminRoutes } from '../router/admin.routes';
@@ -107,34 +104,17 @@ export const UIProvider = ({ children }) => {
                 );
             }
 
-            // Migrated MUI modals set `ModalContent.isMui = true`
-            if (ModalContent.isMui) {
-                return (
-                    <MuiDialog
-                        key={modal.id}
-                        open
-                        onClose={() => closeModalById(modal.id)}
-                        maxWidth={safeProps.maxWidth || ModalContent.maxWidth || 'sm'}
-                        fullWidth
-                        scroll="paper"
-                    >
-                        <ModalContent {...safeProps} closeModal={() => closeModalById(modal.id)} />
-                    </MuiDialog>
-                );
-            }
-
             return (
-                <Dialog
+                <MuiDialog
                     key={modal.id}
                     open
-                    onOpenChange={(open) => {
-                        if (!open) closeModalById(modal.id);
-                    }}
+                    onClose={() => closeModalById(modal.id)}
+                    maxWidth={safeProps.maxWidth || ModalContent.maxWidth || 'sm'}
+                    fullWidth
+                    scroll="paper"
                 >
-                    <Box sx={{ overflow: 'auto', maxHeight: '85vh' }}>
-                        <ModalContent {...safeProps} closeModal={() => closeModalById(modal.id)} />
-                    </Box>
-                </Dialog>
+                    <ModalContent {...safeProps} closeModal={() => closeModalById(modal.id)} />
+                </MuiDialog>
             );
         });
 

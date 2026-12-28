@@ -5,7 +5,7 @@
  * (pages/dashboard/dashboard.jsx) and the five role-specific dashboards it
  * renders (sa/ba/da/shop/staff.dashboard.jsx).
  *
- * AuthContext, ApiContext, sonner and recharts are mocked; everything else
+ * AuthContext, ApiContext, toast context and @mui/x-charts are mocked; everything else
  * (including the real sub-dashboard components) renders for real.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -27,31 +27,18 @@ vi.mock('react-router-dom', async (importOriginal) => {
   };
 });
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
-// recharts needs real layout (ResizeObserver measurements) to render its
-// children; jsdom always reports 0x0, so stub it out with pass-through
-// containers. This keeps the dashboards' own markup (KPIs, tables, buttons)
-// fully testable without fighting the charting library.
-vi.mock('recharts', () => {
-  const Pass = ({ children }) => <div>{children}</div>;
-  const Noop = () => null;
+// @mui/x-charts needs SVG layout measurements to render charts; jsdom reports 0x0,
+// so stub chart primitives to keep dashboard KPIs, tables, and buttons cleanly testable.
+vi.mock('@mui/x-charts', () => {
+  const ChartStub = () => <div data-testid="mui-chart" />;
   return {
-    ResponsiveContainer: Pass,
-    AreaChart: Pass,
-    Area: Noop,
-    XAxis: Noop,
-    YAxis: Noop,
-    CartesianGrid: Noop,
-    Tooltip: Noop,
-    PieChart: Pass,
-    Pie: Noop,
-    Cell: Noop,
-    Legend: Noop,
-    BarChart: Pass,
-    Bar: Noop,
+    LineChart: ChartStub,
+    BarChart: ChartStub,
+    PieChart: ChartStub,
   };
 });
 
@@ -264,12 +251,14 @@ describe('Dashboard page', () => {
       expect(await screen.findByRole('table')).toBeInTheDocument();
       expect(screen.getByRole('row', { name: /a4 paper 42 edit product/i })).toBeInTheDocument();
       expect(screen.queryByText(/staples/i)).not.toBeInTheDocument();
+      const lowStockHeading = screen.getByText(/low inventory stock/i);
+      const recentInvoicesHeading = screen.getByText(/recent invoices i generated/i);
+      expect(lowStockHeading).toBeInTheDocument();
+      expect(recentInvoicesHeading).toBeInTheDocument();
       expect(
-        screen.getByRole('heading', { name: /low inventory stock/i }).closest('.order-1'),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('heading', { name: /recent invoices i generated/i }).closest('.order-2'),
-      ).toBeInTheDocument();
+        lowStockHeading.compareDocumentPosition(recentInvoicesHeading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       await user.click(screen.getByRole('button', { name: /edit product/i }));
 
       expect(mockNavigate).toHaveBeenCalledWith('/staff/inventory', {

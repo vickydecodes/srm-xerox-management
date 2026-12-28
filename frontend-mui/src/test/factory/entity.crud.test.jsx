@@ -15,11 +15,11 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { createCrud } from '@/core/factory/entity.crud';
 import { apiRequest } from '@/core/api/api.request';
-import { toast } from 'sonner';
+import { notify as toast } from '@/core/contexts/toast.context';
 import handleApiError from '@/core/errors/error.handler';
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/core/errors/error.handler', () => ({

@@ -6,7 +6,7 @@ vi.mock('@/core/utils/datatable.helper.util', () => ({
   // adjust if your helper exports differ
 }));
 
-import DataTable from '@/components/ui/datatable';
+import DataTable from '@/components/common/datatable';
 
 describe('DataTable', () => {
   it('renders empty state or table structure', () => {

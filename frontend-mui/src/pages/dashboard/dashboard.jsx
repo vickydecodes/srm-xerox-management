@@ -1,17 +1,15 @@
-import { useEffect, useState } from "react";
-import { useAuth } from "@/core/contexts/auth.context";
-import { useApi } from "@/core/contexts/api.context";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
-import { IconFileInvoice } from "@tabler/icons-react";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/core/contexts/auth.context';
+import { useApi } from '@/core/contexts/api.context';
+import { Box, Button, ButtonGroup, CircularProgress, Divider, Stack, Typography } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
+import { MuiDateRangePicker } from '@/components/common/MuiDateRangePicker';
 
-import SaDashboard from "./sa.dashboard";
-import BaDashboard from "./ba.dashboard";
-import DaDashboard from "./da.dashboard";
-import ShopDashboard from "./shop.dashboard";
-import StaffDashboard from "./staff.dashboard";
+import SaDashboard from './sa.dashboard';
+import BaDashboard from './ba.dashboard';
+import DaDashboard from './da.dashboard';
+import ShopDashboard from './shop.dashboard';
+import StaffDashboard from './staff.dashboard';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -36,7 +34,6 @@ export default function Dashboard() {
 
   const handleVariantChange = (selectedVariant) => {
     if (variant === selectedVariant) {
-      // Toggle off -> returns to all time
       setVariant(null);
     } else {
       setVariant(selectedVariant);
@@ -56,18 +53,18 @@ export default function Dashboard() {
 
   const getRoleLabel = (role) => {
     switch (role) {
-      case "super_admin":
-        return "Super Admin";
-      case "branch_admin":
-        return "Branch Admin";
-      case "manager":
-        return "Manager";
-      case "department_admin":
-        return "Department Admin";
-      case "shop_admin":
-        return "Shop Admin";
-      case "staff":
-        return "Staff Member";
+      case 'super_admin':
+        return 'Super Admin';
+      case 'branch_admin':
+        return 'Branch Admin';
+      case 'manager':
+        return 'Manager';
+      case 'department_admin':
+        return 'Department Admin';
+      case 'shop_admin':
+        return 'Shop Admin';
+      case 'staff':
+        return 'Staff Member';
       default:
         return role;
     }
@@ -76,96 +73,97 @@ export default function Dashboard() {
   const renderRoleDashboard = () => {
     const props = { data, refreshData: fetchDashboard };
     switch (user.role) {
-      case "super_admin":
+      case 'super_admin':
         return <SaDashboard {...props} />;
-      case "branch_admin":
-      case "manager":
+      case 'branch_admin':
+      case 'manager':
         return <BaDashboard {...props} />;
-      case "department_admin":
+      case 'department_admin':
         return <DaDashboard {...props} />;
-      case "shop_admin":
+      case 'shop_admin':
         return <ShopDashboard {...props} />;
-      case "staff":
+      case 'staff':
         return <StaffDashboard {...props} />;
       default:
         return (
-          <p className="text-muted-foreground text-sm">
+          <Typography variant="body2" color="text.secondary">
             No dashboard view defined for this role.
-          </p>
+          </Typography>
         );
     }
   };
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4 animate-in fade-in duration-300">
-        <div className="h-12 w-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        <p className="text-muted-foreground font-semibold animate-pulse">
+      <Stack spacing={2} sx={{ alignItems: 'center', justifyContent: 'center', height: 384 }}>
+        <CircularProgress size={44} />
+        <Typography variant="body2" color="text.secondary" fontWeight={600}>
           Assembling dashboard data...
-        </p>
-      </div>
+        </Typography>
+      </Stack>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6 animate-in fade-in duration-500">
-      {/* Welcome Header */}
-      <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pb-4 border-b border-border/60">
-        <div className="space-y-1 text-left">
-          <h1 className="text-xl font-semibold text-foreground tracking-tight">
-            Hello, {user.role === "super_admin" ? "Chairman" : user.name}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {getRoleLabel(user.role)} Dashboard
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Daily, Weekly, Monthly Filter Variants */}
-          <div className="inline-flex items-center rounded-lg border border-border/80 bg-muted/40 p-1 shadow-sm">
-            <Button
-              type="button"
-              size="sm"
-              variant={variant === "daily" ? "default" : "ghost"}
-              onClick={() => handleVariantChange("daily")}
-              className="h-7 px-3 text-xs font-medium rounded-md transition-all"
-            >
-              Daily
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={variant === "weekly" ? "default" : "ghost"}
-              onClick={() => handleVariantChange("weekly")}
-              className="h-7 px-3 text-xs font-medium rounded-md transition-all"
-            >
-              Weekly
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={variant === "monthly" ? "default" : "ghost"}
-              onClick={() => handleVariantChange("monthly")}
-              className="h-7 px-3 text-xs font-medium rounded-md transition-all"
-            >
-              Monthly
-            </Button>
-          </div>
+    <Stack spacing={3}>
+      <Box>
+        <Stack
+          direction={{ xs: 'column', xl: 'row' }}
+          spacing={2}
+          sx={{
+            alignItems: { xs: 'flex-start', xl: 'center' },
+            justifyContent: 'space-between',
+            pb: 2,
+          }}
+        >
+          <Box>
+            <Typography variant="h6" fontWeight={600}>
+              Hello, {user.role === 'super_admin' ? 'Chairman' : user.name}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {getRoleLabel(user.role)} Dashboard
+            </Typography>
+          </Box>
 
-          <DateRangePicker date={dateRange} setDate={handleDateRangeChange} />
+          <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+            <ButtonGroup size="small" variant="outlined">
+              <Button
+                variant={variant === 'daily' ? 'contained' : 'outlined'}
+                onClick={() => handleVariantChange('daily')}
+              >
+                Daily
+              </Button>
+              <Button
+                variant={variant === 'weekly' ? 'contained' : 'outlined'}
+                onClick={() => handleVariantChange('weekly')}
+              >
+                Weekly
+              </Button>
+              <Button
+                variant={variant === 'monthly' ? 'contained' : 'outlined'}
+                onClick={() => handleVariantChange('monthly')}
+              >
+                Monthly
+              </Button>
+            </ButtonGroup>
 
-          {user.role === "shop_admin" && (
-            <Button
-              onClick={() => navigate(`/${user.role}/bill-creation`)}
-              className="flex items-center gap-2 text-sm h-9 px-4 bg-foreground hover:bg-foreground/90 text-background rounded-md shadow-sm transition-colors"
-            >
-              New Invoice
-            </Button>
-          )}
-        </div>
-      </div>
+            <MuiDateRangePicker date={dateRange} setDate={handleDateRangeChange} />
 
-      {/* Render the role-specific dashboard */}
+            {user.role === 'shop_admin' && (
+              <Button
+                variant="contained"
+                size="small"
+                onClick={() => navigate(`/${user.role}/bill-creation`)}
+              >
+                New Invoice
+              </Button>
+            )}
+          </Stack>
+        </Stack>
+        <Divider />
+      </Box>
+
       {renderRoleDashboard()}
-    </div>
+    </Stack>
   );
 }

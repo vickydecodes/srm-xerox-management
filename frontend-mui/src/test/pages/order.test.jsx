@@ -23,7 +23,7 @@ vi.mock('@/core/hooks/useLoader');
 // Capture the props DataTable is rendered with so we can assert against them
 // without depending on its (heavy, react-table driven) internals.
 let lastDataTableProps = null;
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: (props) => {
     lastDataTableProps = props;
     return <div data-testid="datatable" />;

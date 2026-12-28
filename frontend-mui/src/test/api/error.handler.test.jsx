@@ -8,11 +8,11 @@
  */
 
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { toast } from 'sonner';
+import { notify as toast } from '@/core/contexts/toast.context';
 import handleApiError from '@/core/errors/error.handler';
 
-vi.mock('sonner', () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { error: vi.fn(), success: vi.fn() },
 }));
 
 // camelToTitle's own formatting is covered in tests/utils/helper.test.js —

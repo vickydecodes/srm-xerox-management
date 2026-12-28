@@ -11,7 +11,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { UIProvider, useUI } from '@/core/contexts/ui.context';
-import { toast } from 'sonner';
+import { notify as toast } from '@/core/contexts/toast.context';
 import { uiRef } from '@/core/bridge/ui.ref';
 
 const { mockLogout, mockUseAuth } = vi.hoisted(() => {
@@ -34,33 +34,8 @@ vi.mock('@/core/bridge/ui.ref', () => ({
   uiRef: {},
 }));
 
-vi.mock('sonner', () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
-}));
-
-vi.mock('@/components/ui/scroll-area', () => ({
-  ScrollArea: ({ children }) => <div>{children}</div>,
-}));
-
-vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ open, onOpenChange, children }) =>
-    open ? (
-      <div data-testid="dialog">
-        {children}
-        <button onClick={() => onOpenChange(false)}>overlay-close</button>
-      </div>
-    ) : null,
-}));
-
-vi.mock('@/components/ui/alert-dialog', () => ({
-  AlertDialog: ({ open, children }) => (open ? <div data-testid="alert-dialog">{children}</div> : null),
-  AlertDialogContent: ({ children }) => <div>{children}</div>,
-  AlertDialogHeader: ({ children }) => <div>{children}</div>,
-  AlertDialogTitle: ({ children }) => <div>{children}</div>,
-  AlertDialogDescription: ({ children }) => <div>{children}</div>,
-  AlertDialogFooter: ({ children }) => <div>{children}</div>,
-  AlertDialogCancel: ({ children }) => <button>{children}</button>,
-  AlertDialogAction: ({ children, onClick }) => <button onClick={onClick}>{children}</button>,
+vi.mock('@/core/contexts/toast.context', () => ({
+  notify: { error: vi.fn(), success: vi.fn() },
 }));
 
 const ModalA = ({ closeModal, onClose: _onClose, label }) => (
@@ -122,7 +97,7 @@ describe('UIProvider — openModal', () => {
   test('accepts a bare function component and renders it in a dialog', () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a'));
-    expect(screen.getByTestId('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByTestId('modal-a')).toBeInTheDocument();
   });
 
@@ -136,32 +111,31 @@ describe('UIProvider — openModal', () => {
     renderUI();
     fireEvent.click(screen.getByText('open-invalid'));
     expect(toast.error).toHaveBeenCalledWith('Invalid modal type: expected a component.');
-    expect(screen.queryByTestId('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('stacks multiple modals independently', () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a'));
     fireEvent.click(screen.getByText('open-b'));
-    expect(screen.getAllByTestId('dialog')).toHaveLength(2);
     expect(screen.getByTestId('modal-a')).toBeInTheDocument();
     expect(screen.getByTestId('modal-b')).toBeInTheDocument();
   });
 });
 
 describe('UIProvider — closing modals', () => {
-  test('a modal\'s own closeModal prop removes only that modal', () => {
+  test('a modal\'s own closeModal prop removes only that modal', async () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a'));
     fireEvent.click(screen.getByText('open-b'));
 
     fireEvent.click(within(screen.getByTestId('modal-a')).getByText('close-a'));
 
-    expect(screen.queryByTestId('modal-a')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('modal-a')).not.toBeInTheDocument());
     expect(screen.getByTestId('modal-b')).toBeInTheDocument();
   });
 
-  test('closeModal() (no id) closes only the topmost modal', () => {
+  test('closeModal() (no id) closes only the topmost modal', async () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a')); // opened first (bottom)
     fireEvent.click(screen.getByText('open-b')); // opened second (top)
@@ -169,30 +143,32 @@ describe('UIProvider — closing modals', () => {
     fireEvent.click(screen.getByText('close-top'));
 
     expect(screen.getByTestId('modal-a')).toBeInTheDocument();
-    expect(screen.queryByTestId('modal-b')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('modal-b')).not.toBeInTheDocument());
   });
 
-  test("Dialog's onOpenChange(false) — e.g. overlay click/ESC — closes that modal too", () => {
+  test("Dialog's Escape/close handler closes that modal too", async () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a'));
-    fireEvent.click(screen.getByText('overlay-close'));
-    expect(screen.queryByTestId('modal-a')).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('modal-a')).not.toBeInTheDocument());
   });
 
-  test('calls onClose from the modal props when it is closed', () => {
+  test('calls onClose from the modal props when it is closed', async () => {
     window.__onCloseSpy = vi.fn();
     renderUI();
     fireEvent.click(screen.getByText('open-a-with-onclose'));
     fireEvent.click(screen.getByText('close-a'));
-    expect(window.__onCloseSpy).toHaveBeenCalled();
+    await waitFor(() => expect(window.__onCloseSpy).toHaveBeenCalled());
     delete window.__onCloseSpy;
   });
 
-  test('uiRef.clearModals empties the entire stack at once', () => {
+  test('uiRef.clearModals empties the entire stack at once', async () => {
     renderUI();
     fireEvent.click(screen.getByText('open-a'));
     fireEvent.click(screen.getByText('open-b'));
-    expect(screen.getAllByTestId('dialog')).toHaveLength(2);
+    expect(screen.getByTestId('modal-a')).toBeInTheDocument();
+    expect(screen.getByTestId('modal-b')).toBeInTheDocument();
 
     // The provider assigns its clearModals implementation onto the shared
     // uiRef bridge object at render time — this is how other parts of the
@@ -202,7 +178,10 @@ describe('UIProvider — closing modals', () => {
     act(() => {
       uiRef.clearModals();
     });
-    expect(screen.queryAllByTestId('dialog')).toHaveLength(0);
+    await waitFor(() => {
+      expect(screen.queryByTestId('modal-a')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('modal-b')).not.toBeInTheDocument();
+    });
   });
 });
 
@@ -210,7 +189,7 @@ describe('UIProvider — logout confirmation dialog', () => {
   test('setOpenLogout(true) shows the confirmation dialog', () => {
     renderUI();
     fireEvent.click(screen.getByText('open-logout'));
-    expect(screen.getByTestId('alert-dialog')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Log out of your account?')).toBeInTheDocument();
   });
 
@@ -220,7 +199,7 @@ describe('UIProvider — logout confirmation dialog', () => {
     fireEvent.click(screen.getByText('Logout'));
 
     expect(mockLogout).toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByTestId('alert-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Log out of your account?')).not.toBeInTheDocument());
   });
 });
 

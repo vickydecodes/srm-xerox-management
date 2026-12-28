@@ -17,7 +17,7 @@ import Bill from '@/pages/bill/bill';
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
-vi.mock('@/components/ui/datatable', () => ({
+vi.mock('@/components/common/datatable', () => ({
   default: ({ data, loading, create, filters = [], customs = [], reset, onPaginationChange, onSortChange }) => (
     <div data-testid="datatable-mock">
       <span data-testid="row-count">{Array.isArray(data) ? data.length : 0}</span>

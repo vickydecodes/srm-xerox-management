@@ -4,7 +4,7 @@ import { useApi } from "@/core/contexts/api.context";
 import { useLoader } from "@/core/hooks/useLoader";
 import { useAuth } from "@/core/contexts/auth.context";
 import { useAction } from "@/core/hooks/useAction";
-import { Button } from "@/components/ui/button";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { BillForm } from "@/modules/bill/bill.form";
 import { defaultBillValues } from "@/modules/bill/bill.schema";
 import { useBillStore } from "@/modules/bill/bill.store";
@@ -174,20 +174,23 @@ export default function BillCreation() {
       : defaultBillValues;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-bold tracking-tight">
+    <Stack spacing={3}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}
+      >
+        <Typography variant="h4" component="h2" fontWeight={700}>
           {editingBill ? `Edit Bill - ${editingBill.code}` : "Create Bill"}
-        </h2>
+        </Typography>
         {editingBill && (
           <Button
-            variant="outline"
+            variant="outlined"
             onClick={() => navigate(`/${user.role}/bills`)}
           >
             Cancel Edit
           </Button>
         )}
-      </div>
+      </Stack>
       <BillForm
         inventoryProducts={inventoryProducts.state}
         services={services.state}
@@ -197,6 +200,6 @@ export default function BillCreation() {
         orderContext={orderContext}
         loading={bills.loading?.create || bills.loading?.edit || false}
       />
-    </div>
+    </Stack>
   );
 }

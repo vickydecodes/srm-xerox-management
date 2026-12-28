@@ -29,7 +29,7 @@ vi.mock('@/core/contexts/api.context', () => ({
 }));
 
 vi.mock('@/core/hooks/useSelect', () => ({
-  useSelectItems: () => ({ items: [], props: {} }),
+  useMuiSelectItems: () => ({ items: [], props: {} }),
 }));
 
 describe('BillForm', () => {
