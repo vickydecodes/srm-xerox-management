@@ -1,200 +1,181 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useWatch } from "react-hook-form";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { apiRequest } from "@/core/api/api.request";
-import { apiurls } from "@/core/api/api.urls";
-
+import { useEffect, useState } from 'react';
+import { Controller, useWatch } from 'react-hook-form';
 import {
+  Autocomplete,
+  Box,
+  CircularProgress,
   FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
+  FormHelperText,
+  InputLabel,
+  MenuItem,
   Select,
-  SelectContent,
-  SelectTrigger,
-  SelectValue,
-  SelectItem,
-} from "@/components/ui/select";
-import { useSelectItems } from "@/core/hooks/useSelect";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { apiRequest } from '@/core/api/api.request';
+import { apiurls } from '@/core/api/api.urls';
 
-export function InventoryProductForm({ form, selectedProduct, onProductSelect, isEdit = false, inventoryProduct }) {
-  const currentVariant = useWatch({ control: form.control, name: "variant" }) ?? inventoryProduct?.variant;
+export function InventoryProductForm({
+  form,
+  selectedProduct,
+  onProductSelect,
+  isEdit = false,
+  inventoryProduct,
+}) {
+  const currentVariant =
+    useWatch({ control: form.control, name: 'variant' }) ?? inventoryProduct?.variant;
 
   let variantLabel = null;
-  if (typeof currentVariant === "object" && currentVariant !== null) {
+  if (typeof currentVariant === 'object' && currentVariant !== null) {
     if (currentVariant.attributes) {
       variantLabel = Object.entries(currentVariant.attributes)
         .map(([k, v]) => `${k}: ${v}`)
-        .join(" · ");
+        .join(' · ');
     } else if (currentVariant.sku) {
       variantLabel = currentVariant.sku;
     }
-  } else if (typeof currentVariant === "string" && currentVariant) {
+  } else if (typeof currentVariant === 'string' && currentVariant) {
     const matched = selectedProduct?.variants?.find(
-      (v) => String(v.sku) === String(currentVariant) || String(v._id) === String(currentVariant) || String(v.id) === String(currentVariant)
+      (v) =>
+        String(v.sku) === String(currentVariant) ||
+        String(v._id) === String(currentVariant) ||
+        String(v.id) === String(currentVariant)
     );
     if (matched?.attributes) {
       variantLabel = Object.entries(matched.attributes)
         .map(([k, v]) => `${k}: ${v}`)
-        .join(" · ");
+        .join(' · ');
     } else {
       variantLabel = currentVariant;
     }
   }
 
-  const productName = selectedProduct?.name || inventoryProduct?.product?.name || "Unknown Product";
+  const productName =
+    selectedProduct?.name || inventoryProduct?.product?.name || 'Unknown Product';
   const productCode = selectedProduct?.code || inventoryProduct?.product?.code;
 
   return (
-    <>
+    <Stack spacing={2}>
       {isEdit ? (
-        <div className="mb-4 pl-3 border-l-2 border-primary flex flex-col gap-1 mt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-md font-semibold text-foreground">
+        <Box
+          sx={{
+            pl: 1.5,
+            borderLeft: 3,
+            borderColor: 'primary.main',
+            py: 0.5,
+          }}
+        >
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="subtitle1" fontWeight={600}>
               {productName}
-            </span>
+            </Typography>
             {productCode && (
-              <span className="text-md text-muted-foreground font-mono">{productCode}</span>
+              <Typography variant="body2" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                {productCode}
+              </Typography>
             )}
-          </div>
+          </Stack>
           {variantLabel && (
-            <p className="text-sm text-muted-foreground">
-              Variant: <span className="text-foreground font-medium">{variantLabel}</span>
-            </p>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Variant:{' '}
+              <Box component="span" color="text.primary" fontWeight={500}>
+                {variantLabel}
+              </Box>
+            </Typography>
           )}
-        </div>
+        </Box>
       ) : (
         <>
-          <FormField
+          <Controller
             control={form.control}
             name="product"
-            render={({ field: f }) => (
-              <FormItem>
-                <FormLabel>Product</FormLabel>
-                <FormControl>
-                  <ProductSearchCombobox
-                    value={f.value}
-                    onSelect={(item) => {
-                      f.onChange(item._id);
-                      form.setValue("variant", null);
-                      if (onProductSelect) {
-                        onProductSelect(item);
-                      }
-                    }}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+            render={({ field, fieldState }) => (
+              <ProductSearchAutocomplete
+                value={field.value}
+                error={fieldState.error?.message}
+                onSelect={(item) => {
+                  field.onChange(item?._id || '');
+                  form.setValue('variant', null);
+                  onProductSelect?.(item || null);
+                }}
+              />
             )}
           />
 
           {selectedProduct?.variants?.length > 0 && (
-            <FormField
+            <Controller
               control={form.control}
               name="variant"
-              render={({ field: f }) => (
-                <FormItem>
-                  <FormLabel>Variant</FormLabel>
-                  <FormControl>
-                    <Select value={typeof f.value === 'string' ? f.value : undefined} onValueChange={f.onChange}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a variant" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {selectedProduct.variants.map((v) => {
-                          const variantId = v.sku || v._id;
-                          const label = Object.entries(v.attributes || {})
-                            .map(([k, val]) => `${k}: ${val}`)
-                            .join(", ");
-                          return (
-                            <SelectItem key={variantId} value={variantId}>
-                              {label || variantId}
-                            </SelectItem>
-                          );
-                        })}
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+              render={({ field, fieldState }) => (
+                <FormControl fullWidth size="small" error={Boolean(fieldState.error)}>
+                  <InputLabel id="inv-variant-label">Variant</InputLabel>
+                  <Select
+                    labelId="inv-variant-label"
+                    label="Variant"
+                    value={typeof field.value === 'string' ? field.value : ''}
+                    onChange={field.onChange}
+                  >
+                    {selectedProduct.variants.map((v) => {
+                      const variantId = v.sku || v._id;
+                      const label = Object.entries(v.attributes || {})
+                        .map(([k, val]) => `${k}: ${val}`)
+                        .join(', ');
+                      return (
+                        <MenuItem key={variantId} value={variantId}>
+                          {label || variantId}
+                        </MenuItem>
+                      );
+                    })}
+                  </Select>
+                  {fieldState.error?.message && (
+                    <FormHelperText>{fieldState.error.message}</FormHelperText>
+                  )}
+                </FormControl>
               )}
             />
           )}
         </>
       )}
 
-      <FormField
+      <Controller
         control={form.control}
         name="quantity"
-        render={({ field: f }) => (
-          <FormItem>
-            <FormLabel>Quantity</FormLabel>
-            <FormControl>
-              <Input type="number" placeholder="Enter quantity" {...f} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            fullWidth
+            size="small"
+            type="number"
+            label="Quantity"
+            placeholder="Enter quantity"
+            error={Boolean(fieldState.error)}
+            helperText={fieldState.error?.message}
+          />
         )}
       />
 
-      <FormField
+      <Controller
         control={form.control}
         name="price"
-        render={({ field: f }) => (
-          <FormItem>
-            <FormLabel>Price</FormLabel>
-            <FormControl>
-              <Input type="number" placeholder="Enter price" {...f} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            fullWidth
+            size="small"
+            type="number"
+            label="Price"
+            placeholder="Enter price"
+            error={Boolean(fieldState.error)}
+            helperText={fieldState.error?.message}
+          />
         )}
       />
-    </>
+    </Stack>
   );
 }
 
-function VariantKeyValueField({ form, attrKey, values = [] }) {
-  const valueSelect = useSelectItems(
-    values.map((v) => ({ _id: v, name: v })),
-    { emptyText: "No values available", placeholder: `Select ${attrKey}` }
-  );
-
-  return (
-    <FormField
-      control={form.control}
-      name={`variant.${attrKey}`}
-      render={({ field: f }) => (
-        <FormItem>
-          <FormLabel className="capitalize">{attrKey}</FormLabel>
-          <FormControl>
-            <Select value={f.value || undefined} onValueChange={f.onChange}>
-              <SelectTrigger>
-                <SelectValue placeholder={valueSelect.placeholder} />
-              </SelectTrigger>
-              <SelectContent>{valueSelect.items}</SelectContent>
-            </Select>
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-function ProductSearchCombobox({ value, onSelect, disabled }) {
+function ProductSearchAutocomplete({ value, onSelect, disabled, error }) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [items, setItems] = useState([]);
@@ -203,7 +184,6 @@ function ProductSearchCombobox({ value, onSelect, disabled }) {
 
   useEffect(() => {
     let active = true;
-
     const fetchItems = async () => {
       if (!open) return;
       setLoading(true);
@@ -220,10 +200,7 @@ function ProductSearchCombobox({ value, onSelect, disabled }) {
       }
     };
 
-    const timer = setTimeout(() => {
-      fetchItems();
-    }, 300);
-
+    const timer = setTimeout(fetchItems, 300);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -231,80 +208,62 @@ function ProductSearchCombobox({ value, onSelect, disabled }) {
   }, [searchQuery, open]);
 
   useEffect(() => {
-    if (value && !selectedItem && !items.find(i => i._id === value)) {
+    if (value && !selectedItem && !items.find((i) => i._id === value)) {
       const fetchInitial = async () => {
         try {
           const url = apiurls.products.getOne.url(value);
           const res = await apiRequest('get', url);
           setSelectedItem(res.data);
         } catch (e) {
-          console.error("Failed to fetch initial product:", e);
+          console.error('Failed to fetch initial product:', e);
         }
       };
       fetchInitial();
     }
   }, [value, selectedItem, items]);
 
-  const displayItem = items.find(i => i._id === value) || selectedItem;
+  const currentOption = items.find((i) => i._id === value) || selectedItem || null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant='outline'
-          role='combobox'
-          aria-expanded={open}
-          className='w-full justify-between'
-          disabled={disabled}
-        >
-          {displayItem ? displayItem.name : 'Select a product...'}
-          <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className='w-[300px] p-0' align='start'>
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder='Search products...'
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-          />
-          <CommandList>
-            {loading && (
-              <div className='flex items-center justify-center py-6 text-sm text-muted-foreground'>
-                <Loader2 className='mr-2 h-4 w-4 animate-spin text-primary' />
-                Searching...
-              </div>
-            )}
-            {!loading && items.length === 0 && (
-              <CommandEmpty>No products found.</CommandEmpty>
-            )}
-            {!loading && items.length > 0 && (
-              <CommandGroup>
-                {items.map((item) => (
-                  <CommandItem
-                    key={item._id}
-                    value={item._id}
-                    onSelect={() => {
-                      setSelectedItem(item);
-                      onSelect(item);
-                      setOpen(false);
-                    }}
-                  >
-                    <Check
-                      className={cn(
-                        'mr-2 h-4 w-4',
-                        value === item._id ? 'opacity-100' : 'opacity-0'
-                      )}
-                    />
-                    {item.name} ({item.code})
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <Autocomplete
+      size="small"
+      open={open}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+      disabled={disabled}
+      options={items}
+      loading={loading}
+      value={currentOption}
+      getOptionLabel={(item) => (item ? `${item.name}${item.code ? ` (${item.code})` : ''}` : '')}
+      isOptionEqualToValue={(option, val) => option?._id === val?._id}
+      onInputChange={(_, newInputValue, reason) => {
+        if (reason === 'input') setSearchQuery(newInputValue);
+      }}
+      onChange={(_, newValue) => {
+        setSelectedItem(newValue);
+        onSelect(newValue);
+      }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Product"
+          placeholder="Select a product..."
+          error={Boolean(error)}
+          helperText={error}
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps?.input,
+              endAdornment: (
+                <>
+                  {loading ? <CircularProgress color="inherit" size={16} /> : null}
+                  {params.slotProps?.input?.endAdornment}
+                </>
+              ),
+            },
+          }}
+        />
+      )}
+    />
   );
 }
-

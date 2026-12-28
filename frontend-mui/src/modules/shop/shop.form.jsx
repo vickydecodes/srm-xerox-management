@@ -1,40 +1,32 @@
-"use client";
-
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Controller } from 'react-hook-form';
+import { TextField } from '@mui/material';
 
 export default function ShopForm({ form, isEdit = false }) {
-  const fields = ["code", "name", "phone", "email"];
+  const fields = ['code', 'name', 'phone', 'email'];
 
   return (
     <>
-      {fields.map((field) => (
-        <FormField
-          key={field}
+      {fields.map((fieldName) => (
+        <Controller
+          key={fieldName}
           control={form.control}
-          name={field}
-          render={({ field: f }) => (
-            <FormItem>
-              <FormLabel>
-                {field.charAt(0).toUpperCase() + field.slice(1)}
-                {field === "email" ? " (optional)" : ""}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  {...f}
-                  placeholder={`Enter ${field}`}
-                  type={field === "email" ? "email" : "text"}
-                  disabled={isEdit && field === "code"}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+          name={fieldName}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              type={fieldName === 'email' ? 'email' : 'text'}
+              label={
+                fieldName.charAt(0).toUpperCase() +
+                fieldName.slice(1) +
+                (fieldName === 'email' ? ' (optional)' : '')
+              }
+              placeholder={`Enter ${fieldName}`}
+              disabled={Boolean(isEdit) && fieldName === 'code'}
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error?.message}
+            />
           )}
         />
       ))}

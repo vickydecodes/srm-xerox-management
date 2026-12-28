@@ -1,39 +1,36 @@
-import { useState } from "react";
+import { useState } from 'react';
 import {
-  DialogClose,
+  Button,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { useLoader } from "@/core/hooks/useLoader";
-import { inventoryProductSchema } from "./inventory-product.schema";
-import { InventoryProductForm } from "./inventory-product.form";
-import { Button } from "@/components/ui/button";
+  Stack,
+  Typography,
+} from '@mui/material';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { inventoryProductSchema } from './inventory-product.schema';
+import { InventoryProductForm } from './inventory-product.form';
 
-export const Create = ({ exported, submitFn, closeModal }) => {
+export const Create = ({ submitFn, closeModal }) => {
   const form = useForm({
     resolver: zodResolver(inventoryProductSchema),
     defaultValues: {
-      product: "",
+      product: '',
       variant: null,
       quantity: 1,
       price: 0,
       active: true,
     },
-    mode: "onSubmit",
+    mode: 'onSubmit',
   });
 
   const [selectedProduct, setSelectedProduct] = useState(null);
-
   const { run, loading, ErrorAlert, clearError } = useAsync((data) => submitFn(data));
 
   useClearError(form, clearError);
@@ -41,50 +38,69 @@ export const Create = ({ exported, submitFn, closeModal }) => {
   const onSubmit = useSubmit({
     run,
     form,
-
     onSuccess: closeModal,
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Add Product to Inventory</DialogTitle>
-        <DialogDescription>
-          Select a product, pick a variant combination, and set the price & quantity
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Add Product to Inventory
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Select a product, pick a variant combination, and set the price &amp; quantity
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form className="grid gap-4 py-2" onSubmit={form.handleSubmit(onSubmit)}>
-          <InventoryProductForm form={form} selectedProduct={selectedProduct} onProductSelect={setSelectedProduct} />
-          {ErrorAlert}
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <InventoryProductForm
+              form={form}
+              selectedProduct={selectedProduct}
+              onProductSelect={setSelectedProduct}
+            />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
 
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Adding product...">
-              Add Product
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Adding product...' : 'Add Product'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
 
-export const Edit = ({ inventoryProduct, exported, submitFn = () => { }, closeModal = () => { } } = {}) => {
+export const Edit = ({
+  inventoryProduct,
+  submitFn = () => {},
+  closeModal = () => {},
+} = {}) => {
   const productId =
     inventoryProduct?.product?._id ??
     inventoryProduct?.product?.id ??
-    (typeof inventoryProduct?.product === "string" ? inventoryProduct?.product : "");
+    (typeof inventoryProduct?.product === 'string' ? inventoryProduct?.product : '');
 
   const variantId =
-    typeof inventoryProduct?.variant === "object" && inventoryProduct?.variant !== null
-      ? (inventoryProduct?.variant?.sku || inventoryProduct?.variant?.id || inventoryProduct?.variant?._id || null)
-      : (inventoryProduct?.variant || null);
+    typeof inventoryProduct?.variant === 'object' && inventoryProduct?.variant !== null
+      ? inventoryProduct?.variant?.sku ||
+        inventoryProduct?.variant?.id ||
+        inventoryProduct?.variant?._id ||
+        null
+      : inventoryProduct?.variant || null;
 
-  const initialProduct = typeof inventoryProduct?.product === "object" ? inventoryProduct?.product : null;
+  const initialProduct =
+    typeof inventoryProduct?.product === 'object' ? inventoryProduct?.product : null;
 
   const form = useForm({
     resolver: zodResolver(inventoryProductSchema),
@@ -98,7 +114,6 @@ export const Edit = ({ inventoryProduct, exported, submitFn = () => { }, closeMo
   });
 
   const [selectedProduct, setSelectedProduct] = useState(initialProduct);
-
   const { run, loading, ErrorAlert, clearError } = useAsync((data) => submitFn(data));
 
   useClearError(form, clearError);
@@ -106,65 +121,71 @@ export const Edit = ({ inventoryProduct, exported, submitFn = () => { }, closeMo
   const onSubmit = useSubmit({
     run,
     form,
-    transform: (data) => {
-      return {
-        ...data,
-        product: productId,
-        variant: variantId,
-      };
-    },
+    transform: (data) => ({
+      ...data,
+      product: productId,
+      variant: variantId,
+    }),
     onSuccess: closeModal,
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Edit Inventory Product</DialogTitle>
-        <DialogDescription>
-          Update details of {selectedProduct?.name || inventoryProduct?.product?.name || "this item"}
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Edit Inventory Product
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Update details of {selectedProduct?.name || inventoryProduct?.product?.name || 'this item'}
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form className="grid gap-4 py-2" onSubmit={form.handleSubmit(onSubmit)}>
-          <InventoryProductForm
-            form={form}
-            selectedProduct={selectedProduct}
-            onProductSelect={setSelectedProduct}
-            inventoryProduct={inventoryProduct}
-            isEdit
-          />
-          {ErrorAlert}
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <InventoryProductForm
+              form={form}
+              selectedProduct={selectedProduct}
+              onProductSelect={setSelectedProduct}
+              inventoryProduct={inventoryProduct}
+              isEdit
+            />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
 
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving..">
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Edit.isMui = true;
 
-export const Delete = ({ id, name, closeModal = () => { }, onConfirm = () => { } }) => (
-  <DialogContent className="sm:max-w-[425px]">
-    <DialogHeader>
-      <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
-      <DialogDescription>
+export const Delete = ({ id, name, closeModal = () => {}, onConfirm = () => {} }) => (
+  <>
+    <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
         This will be stored as deleted, this inventory product record can be retrieved by Admin.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
-        variant="destructive"
+        variant="contained"
+        color="error"
         onClick={() => {
           onConfirm(id);
           closeModal();
@@ -172,66 +193,69 @@ export const Delete = ({ id, name, closeModal = () => { }, onConfirm = () => { }
       >
         Delete
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Delete.isMui = true;
 
 export const Erase = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
         <strong>Note:</strong> This operation is Permenent Delete. All the data related to this
         inventory product will be lost.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="error"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="success"
       >
         Delete Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Erase.isMui = true;
 
 export const Retrieve = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
         <strong>Note:</strong> this operation is retrieve All the data related to this inventory
         product will be back.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="primary"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="destructive"
       >
         Retrieve
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Retrieve.isMui = true;
 
 export const ActiveStatus = ({ id, status, submitFn, closeModal, loading = false }) => {
-  const actionLabel = status ? "Deactivate" : "Activate";
+  const actionLabel = status ? 'Deactivate' : 'Activate';
 
   const onConfirm = async () => {
     await submitFn(id, {
@@ -241,11 +265,10 @@ export const ActiveStatus = ({ id, status, submitFn, closeModal, loading = false
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>{actionLabel} Inventory Product</DialogTitle>
-
-        <DialogDescription>
+    <>
+      <DialogTitle>{actionLabel} Inventory Product</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
           {status ? (
             <>
               This will <strong>deactivate</strong> the inventory product.
@@ -259,25 +282,23 @@ export const ActiveStatus = ({ id, status, submitFn, closeModal, loading = false
               It will become available for billing again.
             </>
           )}
-        </DialogDescription>
-      </DialogHeader>
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={loading}>
-            Cancel
-          </Button>
-        </DialogClose>
-
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal} disabled={loading}>
+          Cancel
+        </Button>
         <Button
-          variant={status ? "destructive" : "default"}
+          variant="contained"
+          color={status ? 'error' : 'primary'}
           onClick={onConfirm}
           disabled={loading}
-          loading={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
         >
-          {loading ? "Updating..." : actionLabel}
+          {loading ? 'Updating...' : actionLabel}
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+ActiveStatus.isMui = true;

@@ -1,182 +1,204 @@
-"use client";
-
-import { useState } from "react";
-import { useFieldArray } from "react-hook-form";
-import { Plus, Trash2, X } from "lucide-react";
+import { useState } from 'react';
+import { Controller, useFieldArray } from 'react-hook-form';
 import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
+  Box,
+  Button,
+  Chip,
+  Divider,
+  FormHelperText,
+  IconButton,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 
 export default function ProductForm({ form }) {
   const { fields, append, remove } = useFieldArray({
     control: form.control,
-    name: "variants",
+    name: 'variants',
   });
 
   return (
-    <>
-      <FormField
+    <Stack spacing={2}>
+      <Controller
         control={form.control}
         name="name"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Name</FormLabel>
-            <FormControl>
-              <Input placeholder="Enter name" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            fullWidth
+            size="small"
+            label="Name"
+            placeholder="Enter name"
+            error={Boolean(fieldState.error)}
+            helperText={fieldState.error?.message}
+          />
         )}
       />
 
-      <FormField
+      <Controller
         control={form.control}
         name="description"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Description</FormLabel>
-            <FormControl>
-              <Textarea placeholder="Enter description" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            fullWidth
+            size="small"
+            multiline
+            minRows={3}
+            label="Description"
+            placeholder="Enter description"
+            error={Boolean(fieldState.error)}
+            helperText={fieldState.error?.message}
+          />
         )}
       />
 
-      <Separator className="my-2" />
+      <Divider sx={{ my: 0.5 }} />
 
-      <div className="flex items-center justify-between">
-        <FormLabel>Variants</FormLabel>
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Typography variant="body2" fontWeight={600}>
+          Variants
+        </Typography>
         <Button
           type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => append({ key: "", values: "" })}
+          size="small"
+          variant="outlined"
+          startIcon={<AddIcon fontSize="small" />}
+          onClick={() => append({ key: '', values: '' })}
         >
-          <Plus className="size-4" />
           Add Variant
         </Button>
-      </div>
+      </Stack>
 
       {fields.map((item, index) => (
-        <div key={item.id} className="flex items-start gap-2">
-          <FormField
-            control={form.control}
-            name={`variants.${index}.key`}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormControl>
-                  <Input placeholder="e.g. color" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+        <Stack key={item.id} direction="row" alignItems="flex-start" spacing={1}>
+          <Box sx={{ flex: 1 }}>
+            <Controller
+              control={form.control}
+              name={`variants.${index}.key`}
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  placeholder="e.g. color"
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+          </Box>
 
-          <FormField
-            control={form.control}
-            name={`variants.${index}.values`}
-            render={({ field }) => (
-              <FormItem className="flex-[2]">
-                <FormControl>
+          <Box sx={{ flex: 2 }}>
+            <Controller
+              control={form.control}
+              name={`variants.${index}.values`}
+              render={({ field, fieldState }) => (
+                <Box>
                   <VariantValuesBadgeInput
                     value={field.value}
                     onChange={field.onChange}
                     placeholder="Type variant values (e.g. S) and press Enter"
+                    error={Boolean(fieldState.error)}
                   />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                  {fieldState.error?.message && (
+                    <FormHelperText error>{fieldState.error.message}</FormHelperText>
+                  )}
+                </Box>
+              )}
+            />
+          </Box>
 
-          <Button
+          <IconButton
             type="button"
-            size="icon"
-            variant="ghost"
-            className="mt-0.5"
+            size="small"
+            color="error"
+            sx={{ mt: 0.5 }}
             onClick={() => remove(index)}
           >
-            <Trash2 className="size-4 text-destructive" />
-          </Button>
-        </div>
+            <DeleteOutlineOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Stack>
       ))}
-    </>
+    </Stack>
   );
 }
 
-function VariantValuesBadgeInput({ value = '', onChange, placeholder = 'Type and press Enter...' }) {
+function VariantValuesBadgeInput({
+  value = '',
+  onChange,
+  placeholder = 'Type and press Enter...',
+  error = false,
+}) {
   const [inputValue, setInputValue] = useState('');
 
   const valuesArray = value
-    ? value.split(',').map((v) => v.trim()).filter(Boolean)
+    ? value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
     : [];
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      const trimmed = inputValue.trim();
-      if (trimmed) {
-        if (!valuesArray.includes(trimmed)) {
-          const updated = [...valuesArray, trimmed].join(', ');
-          onChange(updated);
-        }
-        setInputValue('');
-      }
-    }
-  };
-
-  const handleBlur = () => {
+  const commitValue = () => {
     const trimmed = inputValue.trim();
     if (trimmed) {
       if (!valuesArray.includes(trimmed)) {
-        const updated = [...valuesArray, trimmed].join(', ');
-        onChange(updated);
+        onChange([...valuesArray, trimmed].join(', '));
       }
       setInputValue('');
     }
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      commitValue();
+    }
+  };
+
   const removeValue = (valToRemove) => {
-    const updated = valuesArray.filter((v) => v !== valToRemove).join(', ');
-    onChange(updated);
+    onChange(valuesArray.filter((v) => v !== valToRemove).join(', '));
   };
 
   return (
-    <div className="flex flex-col gap-2 w-full">
+    <Stack spacing={1} sx={{ width: '100%' }}>
       {valuesArray.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 p-2 border border-dashed border-border/80 rounded-md bg-muted/40 min-h-9 items-center">
+        <Paper
+          variant="outlined"
+          sx={{
+            p: 1,
+            borderStyle: 'dashed',
+            bgcolor: 'action.hover',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 0.75,
+            alignItems: 'center',
+          }}
+        >
           {valuesArray.map((val) => (
-            <Badge key={val} variant="secondary" className="flex items-center gap-1 py-0.5 pl-2 pr-1 text-xs">
-              {val}
-              <button
-                type="button"
-                onClick={() => removeValue(val)}
-                className="text-muted-foreground hover:text-foreground rounded-full hover:bg-muted p-0.5"
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
+            <Chip
+              key={val}
+              size="small"
+              label={val}
+              onDelete={() => removeValue(val)}
+            />
           ))}
-        </div>
+        </Paper>
       )}
-      <Input
+      <TextField
+        fullWidth
+        size="small"
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
         onKeyDown={handleKeyDown}
-        onBlur={handleBlur}
+        onBlur={commitValue}
         placeholder={placeholder}
-        className="bg-background h-9"
+        error={error}
       />
-    </div>
+    </Stack>
   );
 }

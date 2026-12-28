@@ -1,46 +1,44 @@
-import { Button } from "@/components/ui/button";
+import React, { useEffect } from 'react';
 import {
-  DialogClose,
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  departmentCreateSchema,
-  departmentEditSchema,
-} from "./department.schema";
-import DepartmentForm from "./department.form";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
-import { useLoader } from "@/core/hooks/useLoader";
-import React, { useEffect } from "react";
-import { notify as toast } from '@/core/contexts/toast.context';
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
+  Divider,
+  FormControl,
+  FormControlLabel,
+  Grid,
+  InputLabel,
+  MenuItem,
+  Paper,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
+  Stack,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
-  TableHeader,
   TableRow,
-} from "@/components/ui/table";
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import { useLoader } from '@/core/hooks/useLoader';
+import { notify as toast } from '@/core/contexts/toast.context';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  departmentCreateSchema,
+  departmentEditSchema,
+} from './department.schema';
+import DepartmentForm from './department.form';
 
 export const Create = ({
   submitFn = () => {},
@@ -57,12 +55,12 @@ export const Create = ({
           code: data.code,
           name: data.name,
           branch:
-            typeof data.branch === "object" ? data.branch?._id : data.branch,
+            typeof data.branch === 'object' ? data.branch?._id : data.branch,
         }
       : {
-          code: "",
-          name: "",
-          branch: "",
+          code: '',
+          name: '',
+          branch: '',
         },
   });
 
@@ -83,50 +81,52 @@ export const Create = ({
   }, []);
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>
-          {data ? "Edit Department" : "Create Department"}
-        </DialogTitle>
-        <DialogDescription>Enter details of Department</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        {data ? 'Edit Department' : 'Create Department'}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Enter details of Department
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <DepartmentForm
-            form={form}
-            isEdit={data}
-            branches={exported.branches.state}
-          />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              loading={loading}
-              loadingText="Saving the department.."
-            >
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <DepartmentForm
+              form={form}
+              isEdit={data}
+              branches={exported.branches.state}
+            />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving the department..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
 
 export const ClearCreditByBill = ({ department, exported, closeModal }) => {
   const [bills, setBills] = React.useState([]);
   const [selectedBillIds, setSelectedBillIds] = React.useState([]);
   const [fetching, setFetching] = React.useState(true);
-  const [paymentMethod, setPaymentMethod] = React.useState("CASH");
-  const [otherPaymentMethod, setOtherPaymentMethod] = React.useState("");
-  const [remarks, setRemarks] = React.useState("");
+  const [paymentMethod, setPaymentMethod] = React.useState('CASH');
+  const [otherPaymentMethod, setOtherPaymentMethod] = React.useState('');
+  const [remarks, setRemarks] = React.useState('');
   const [loading, setLoading] = React.useState(false);
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export const ClearCreditByBill = ({ department, exported, closeModal }) => {
         const data = await exported.bills.crud.getByDepartment(department._id);
         setBills(data || []);
       } catch (err) {
-        toast.error(err.message || "Failed to load department bills");
+        toast.error(err.message || 'Failed to load department bills');
       } finally {
         setFetching(false);
       }
@@ -149,25 +149,25 @@ export const ClearCreditByBill = ({ department, exported, closeModal }) => {
     setSelectedBillIds((prev) =>
       prev.includes(billId)
         ? prev.filter((id) => id !== billId)
-        : [...prev, billId],
+        : [...prev, billId]
     );
   };
 
   const selectedBills = bills.filter((b) => selectedBillIds.includes(b._id));
   const totalAmount = selectedBills.reduce(
     (sum, b) => sum + Number(b.total || 0),
-    0,
+    0
   );
 
   const handleClearCredit = async (e) => {
     e.preventDefault();
     if (selectedBillIds.length === 0) {
-      toast.error("Please select at least one bill");
+      toast.error('Please select at least one bill');
       return;
     }
 
-    if (paymentMethod === "OTHER" && !otherPaymentMethod.trim()) {
-      toast.error("Please specify the other payment method");
+    if (paymentMethod === 'OTHER' && !otherPaymentMethod.trim()) {
+      toast.error('Please specify the other payment method');
       return;
     }
 
@@ -177,7 +177,8 @@ export const ClearCreditByBill = ({ department, exported, closeModal }) => {
         billIds: selectedBillIds,
         amount: totalAmount,
         paymentMethod,
-        otherPaymentMethod: paymentMethod === "OTHER" ? otherPaymentMethod.trim() : undefined,
+        otherPaymentMethod:
+          paymentMethod === 'OTHER' ? otherPaymentMethod.trim() : undefined,
         remarks,
       });
 
@@ -187,134 +188,159 @@ export const ClearCreditByBill = ({ department, exported, closeModal }) => {
       toast.success(`Credit cleared for ${selectedBillIds.length} bill(s)`);
       closeModal();
     } catch (err) {
-      toast.error(err.message || "Failed to clear credit");
+      toast.error(err.message || 'Failed to clear credit');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>Clear Credit: {department?.name}</DialogTitle>
-        <DialogDescription>
-          Select one or more bills raised by this department and clear their
-          outstanding credit.
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Clear Credit: {department?.name}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Select one or more bills raised by this department and clear their outstanding credit.
+        </Typography>
+      </DialogTitle>
 
-      <form onSubmit={handleClearCredit} className="space-y-4 my-2">
-        <div className="space-y-1.5">
-          <Label className="text-xs">Select Bills</Label>
+      <form onSubmit={handleClearCredit}>
+        <DialogContent dividers>
+          <Stack spacing={2.5}>
+            <Box>
+              <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 1, display: 'block' }}>
+                Select Bills
+              </Typography>
 
-          {fetching ? (
-            <p className="text-sm text-muted-foreground">Loading bills...</p>
-          ) : bills.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No bills found for this department.
-            </p>
-          ) : (
-            <div className="border rounded-lg divide-y max-h-60 overflow-y-auto">
-              {bills.map((bill) => (
-                <label
-                  key={bill._id}
-                  className="flex items-center justify-between gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/40"
-                >
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      checked={selectedBillIds.includes(bill._id)}
-                      onCheckedChange={() => toggleBill(bill._id)}
-                    />
-                    <span className="font-mono">{bill.code}</span>
-                    <Badge variant="outline" className="text-[10px]">
-                      {bill.status}
-                    </Badge>
-                  </div>
-                  <span className="font-medium">
-                    {Number(bill.total || 0).toLocaleString()} INR
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
+              {fetching ? (
+                <Typography variant="body2" color="text.secondary">
+                  Loading bills...
+                </Typography>
+              ) : bills.length === 0 ? (
+                <Typography variant="caption" color="text.secondary">
+                  No bills found for this department.
+                </Typography>
+              ) : (
+                <Paper variant="outlined" sx={{ maxHeight: 240, overflowY: 'auto' }}>
+                  {bills.map((bill, idx) => (
+                    <Box key={bill._id}>
+                      {idx > 0 && <Divider />}
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          px: 1.5,
+                          py: 0.75,
+                          cursor: 'pointer',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => toggleBill(bill._id)}
+                      >
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                size="small"
+                                checked={selectedBillIds.includes(bill._id)}
+                                onChange={() => toggleBill(bill._id)}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            }
+                            label={
+                              <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+                                {bill.code}
+                              </Typography>
+                            }
+                            sx={{ mr: 0 }}
+                          />
+                          <Chip label={bill.status} size="small" variant="outlined" />
+                        </Stack>
+                        <Typography variant="body2" fontWeight={600}>
+                          {Number(bill.total || 0).toLocaleString()} INR
+                        </Typography>
+                      </Box>
+                    </Box>
+                  ))}
+                </Paper>
+              )}
+            </Box>
 
-        {selectedBillIds.length > 0 && (
-          <div className="border rounded-lg p-3 bg-muted/30 text-sm space-y-1">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Bills Selected</span>
-              <span className="font-semibold">{selectedBillIds.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Total Amount</span>
-              <span className="font-semibold">
-                {totalAmount.toLocaleString()} INR
-              </span>
-            </div>
-          </div>
-        )}
+            {selectedBillIds.length > 0 && (
+              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                <Stack spacing={0.5}>
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="body2" color="text.secondary">
+                      Bills Selected
+                    </Typography>
+                    <Typography variant="body2" fontWeight={600}>
+                      {selectedBillIds.length}
+                    </Typography>
+                  </Stack>
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="body2" color="text.secondary">
+                      Total Amount
+                    </Typography>
+                    <Typography variant="body2" fontWeight={600}>
+                      {totalAmount.toLocaleString()} INR
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </Paper>
+            )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="clear-payment-method" className="text-xs">
-            Payment Method
-          </Label>
-          <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-            <SelectTrigger id="clear-payment-method">
-              <SelectValue placeholder="Select Method" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="CASH">CASH</SelectItem>
-              <SelectItem value="UPI">UPI</SelectItem>
-              <SelectItem value="OTHER">OTHER</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+            <FormControl fullWidth size="small">
+              <InputLabel id="clear-payment-method-label">Payment Method</InputLabel>
+              <Select
+                labelId="clear-payment-method-label"
+                label="Payment Method"
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+              >
+                <MenuItem value="CASH">CASH</MenuItem>
+                <MenuItem value="UPI">UPI</MenuItem>
+                <MenuItem value="OTHER">OTHER</MenuItem>
+              </Select>
+            </FormControl>
 
-        {paymentMethod === "OTHER" && (
-          <div className="space-y-1.5">
-            <Label htmlFor="clear-other-payment-method" className="text-xs">
-              Specify Other Payment Method
-            </Label>
-            <Input
-              id="clear-other-payment-method"
-              placeholder="e.g. Cheque, Card"
-              value={otherPaymentMethod}
-              onChange={(e) => setOtherPaymentMethod(e.target.value)}
+            {paymentMethod === 'OTHER' && (
+              <TextField
+                fullWidth
+                size="small"
+                label="Specify Other Payment Method"
+                placeholder="e.g. Cheque, Card"
+                value={otherPaymentMethod}
+                onChange={(e) => setOtherPaymentMethod(e.target.value)}
+              />
+            )}
+
+            <TextField
+              fullWidth
+              size="small"
+              label="Remarks (Optional)"
+              placeholder="E.g., Bulk clearing for March bills"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
             />
-          </div>
-        )}
+          </Stack>
+        </DialogContent>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="clear-remarks" className="text-xs">
-            Remarks (Optional)
-          </Label>
-          <Input
-            id="clear-remarks"
-            placeholder="E.g., Bulk clearing for March bills"
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-          />
-        </div>
-
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline">
-              Cancel
-            </Button>
-          </DialogClose>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button type="button" variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
           <Button
             type="submit"
+            variant="contained"
             disabled={loading || selectedBillIds.length === 0}
           >
-            {loading
-              ? "Clearing..."
-              : `Clear Credit (${selectedBillIds.length})`}
+            {loading ? 'Clearing...' : `Clear Credit (${selectedBillIds.length})`}
           </Button>
-        </DialogFooter>
+        </DialogActions>
       </form>
-    </DialogContent>
+    </>
   );
 };
+ClearCreditByBill.isMui = true;
 
 export const Delete = ({
   id,
@@ -330,83 +356,93 @@ export const Delete = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px]">
-      <DialogHeader>
-        <DialogTitle>
-          Are you sure? {id} {name}
-        </DialogTitle>
-        <DialogDescription>
-          This will be stored as deleted, this department record can be
-          retrieved by Admin.
-        </DialogDescription>
-      </DialogHeader>
-
-      {ErrorAlert}
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button variant="destructive" loading={loading} onClick={handleDelete}>
+    <>
+      <DialogTitle>
+        Are you sure? {id} {name}
+      </DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            This will be stored as deleted, this department record can be retrieved by Admin.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleDelete}
+        >
           Delete
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Delete.isMui = true;
 
 export const Erase = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> This operation is Permenent Delete. All the data
-        related to this department will be lost.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> This operation is Permenent Delete. All the data related to this
+        department will be lost.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="error"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="success"
       >
         Delete Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
-export const Retrieve = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> this operation is retrieve All the data related
-        to this department will be back.
-      </DialogDescription>
-    </DialogHeader>
+Erase.isMui = true;
 
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+export const Retrieve = ({ id, submitFn, closeModal }) => (
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> this operation is retrieve All the data related to this department
+        will be back.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="primary"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="destructive"
       >
         Retrieve
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Retrieve.isMui = true;
+
 export const ActiveStatus = ({
   id,
   status,
@@ -414,7 +450,7 @@ export const ActiveStatus = ({
   closeModal,
   loading = false,
 }) => {
-  const actionLabel = status ? "Deactivate" : "Activate";
+  const actionLabel = status ? 'Deactivate' : 'Activate';
 
   const onConfirm = async () => {
     await submitFn(id, {
@@ -424,11 +460,10 @@ export const ActiveStatus = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>{actionLabel} Branch</DialogTitle>
-
-        <DialogDescription>
+    <>
+      <DialogTitle>{actionLabel} Branch</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
           {status ? (
             <>
               This will <strong>deactivate</strong> the Branch.
@@ -442,80 +477,85 @@ export const ActiveStatus = ({
               The Branch will become available again.
             </>
           )}
-        </DialogDescription>
-      </DialogHeader>
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={loading}>
-            Cancel
-          </Button>
-        </DialogClose>
-
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal} disabled={loading}>
+          Cancel
+        </Button>
         <Button
-          variant={status ? "destructive" : "default"}
+          variant="contained"
+          color={status ? 'error' : 'primary'}
           onClick={onConfirm}
           disabled={loading}
         >
-          {loading ? "Updating..." : actionLabel}
+          {loading ? 'Updating...' : actionLabel}
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+ActiveStatus.isMui = true;
 
-export const View = ({ department } = {}) => {
+export const View = ({ department, closeModal } = {}) => {
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          {department?.name || "Department"}
+    <>
+      <DialogTitle>
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <span>{department?.name || 'Department'}</span>
           {department?.active !== undefined && (
-            <Badge variant={department.active ? "default" : "secondary"}>
-              {department.active ? "Active" : "Inactive"}
-            </Badge>
+            <Chip
+              size="small"
+              label={department.active ? 'Active' : 'Inactive'}
+              color={department.active ? 'primary' : 'default'}
+            />
           )}
-        </DialogTitle>
-        <DialogDescription>
-          Created on{" "}
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Created on{' '}
           {department?.createdAt
             ? new Date(department.createdAt).toLocaleDateString()
-            : "—"}
-        </DialogDescription>
-      </DialogHeader>
+            : '—'}
+        </Typography>
+      </DialogTitle>
 
-      <div className="grid gap-4 py-2">
-        {/* ID */}
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">ID</p>
-          <p className="text-sm font-mono">{department?.id || "—"}</p>
-        </div>
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              ID
+            </Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+              {department?.id || '—'}
+            </Typography>
+          </Box>
 
-        <Separator />
+          <Divider />
 
-        {/* Name */}
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">Name</p>
-          <p className="text-sm">{department?.name || "—"}</p>
-        </div>
-      </div>
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Name
+            </Typography>
+            <Typography variant="body2">{department?.name || '—'}</Typography>
+          </Box>
+        </Stack>
+      </DialogContent>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Close
+        </Button>
+      </DialogActions>
+    </>
   );
 };
+View.isMui = true;
 
 export const ManageCredit = ({ department, exported, closeModal }) => {
-  const [amount, setAmount] = React.useState(
-    department?.outstandingCredit || 0,
-  );
-  const [paymentMethod, setPaymentMethod] = React.useState("CASH");
-  const [otherPaymentMethod, setOtherPaymentMethod] = React.useState("");
-  const [remarks, setRemarks] = React.useState("");
+  const [amount, setAmount] = React.useState(department?.outstandingCredit || 0);
+  const [paymentMethod, setPaymentMethod] = React.useState('CASH');
+  const [otherPaymentMethod, setOtherPaymentMethod] = React.useState('');
+  const [remarks, setRemarks] = React.useState('');
   const [loading, setLoading] = React.useState(false);
 
   useEffect(() => {
@@ -527,12 +567,12 @@ export const ManageCredit = ({ department, exported, closeModal }) => {
   const handleClearCredit = async (e) => {
     e.preventDefault();
     if (amount <= 0) {
-      toast.error("Clear amount must be greater than 0");
+      toast.error('Clear amount must be greater than 0');
       return;
     }
 
-    if (paymentMethod === "OTHER" && !otherPaymentMethod.trim()) {
-      toast.error("Please specify the other payment method");
+    if (paymentMethod === 'OTHER' && !otherPaymentMethod.trim()) {
+      toast.error('Please specify the other payment method');
       return;
     }
 
@@ -541,187 +581,205 @@ export const ManageCredit = ({ department, exported, closeModal }) => {
       const updatedDept = await exported.departments.clearCredit(department._id, {
         amount,
         paymentMethod,
-        otherPaymentMethod: paymentMethod === "OTHER" ? otherPaymentMethod.trim() : undefined,
+        otherPaymentMethod:
+          paymentMethod === 'OTHER' ? otherPaymentMethod.trim() : undefined,
         remarks,
       });
 
-      // Update the department in list
       if (exported && exported.departments) {
         exported.departments.update(department._id, updatedDept);
       }
       toast.success(`${amount} INR credit cleared successfully`);
       closeModal();
     } catch (err) {
-      toast.error(err.message || "Failed to clear credit");
+      toast.error(err.message || 'Failed to clear credit');
     } finally {
       setLoading(false);
     }
   };
 
   const payments = department?.creditPayments || [];
+
   return (
-    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle className="flex justify-between items-center pr-6">
+    <>
+      <DialogTitle>
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
           <span>Manage Credit: {department?.name}</span>
-          <span className="font-mono text-xs text-muted-foreground">
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
             {department?.code}
-          </span>
-        </DialogTitle>
-        <DialogDescription>
-          View department credit balance, history, and clear outstanding
-          amounts.
-        </DialogDescription>
-      </DialogHeader>
+          </Typography>
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          View department credit balance, history, and clear outstanding amounts.
+        </Typography>
+      </DialogTitle>
 
-      <div className="space-y-6 my-2">
-        {/* Credit Summary Cards */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="border rounded-lg p-3 text-center bg-emerald-50/55 dark:bg-emerald-950/10 border-emerald-100">
-            <span className="text-xs text-emerald-700 dark:text-emerald-400 block uppercase font-semibold">
-              Credit Balance
-            </span>
-            <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-              {(department?.creditBalance || 0).toLocaleString()} INR
-            </span>
-          </div>
-          <div className="border rounded-lg p-3 text-center bg-amber-50/55 dark:bg-amber-950/10 border-amber-100">
-            <span className="text-xs text-amber-700 dark:text-amber-400 block uppercase font-semibold">
-              Outstanding Credit
-            </span>
-            <span className="text-lg font-bold text-amber-700 dark:text-amber-400">
-              {(department?.outstandingCredit || 0).toLocaleString()} INR
-            </span>
-          </div>
-        </div>
+      <DialogContent dividers>
+        <Stack spacing={3}>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 6 }}>
+              <Paper
+                variant="outlined"
+                sx={{ p: 2, textAlign: 'center', bgcolor: 'success.50', borderColor: 'success.light' }}
+              >
+                <Typography variant="caption" fontWeight={700} color="success.dark" sx={{ display: 'block', textTransform: 'uppercase' }}>
+                  Credit Balance
+                </Typography>
+                <Typography variant="h6" fontWeight={700} color="success.dark">
+                  {(department?.creditBalance || 0).toLocaleString()} INR
+                </Typography>
+              </Paper>
+            </Grid>
+            <Grid size={{ xs: 6 }}>
+              <Paper
+                variant="outlined"
+                sx={{ p: 2, textAlign: 'center', bgcolor: 'warning.50', borderColor: 'warning.light' }}
+              >
+                <Typography variant="caption" fontWeight={700} color="warning.dark" sx={{ display: 'block', textTransform: 'uppercase' }}>
+                  Outstanding Credit
+                </Typography>
+                <Typography variant="h6" fontWeight={700} color="warning.dark">
+                  {(department?.outstandingCredit || 0).toLocaleString()} INR
+                </Typography>
+              </Paper>
+            </Grid>
+          </Grid>
 
-        <Separator />
+          <Divider />
 
-        {/* Clear Credit Form */}
-        <form
-          onSubmit={handleClearCredit}
-          className="space-y-4 bg-muted/40 p-4 rounded-lg border"
-        >
-          <h4 className="font-semibold text-sm">Settle Credit / Make Advance Payment</h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div className="space-y-1.5">
-              <Label htmlFor="clear-amount" className="text-xs">
-                Amount (INR)
-              </Label>
-              <Input
-                id="clear-amount"
-                type="number"
-                min="1"
-                value={amount}
-                onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                required
-              />
-            </div>
+          <Paper component="form" onSubmit={handleClearCredit} variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
+            <Stack spacing={2}>
+              <Typography variant="subtitle2" fontWeight={600}>
+                Settle Credit / Make Advance Payment
+              </Typography>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="payment-method" className="text-xs">
-                  Payment Method
-                </Label>
-                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                  <SelectTrigger id="payment-method">
-                    <SelectValue placeholder="Select Method" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CASH">CASH</SelectItem>
-                    <SelectItem value="UPI">UPI</SelectItem>
-                    <SelectItem value="OTHER">OTHER</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <Grid container spacing={2} alignItems="flex-end">
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    type="number"
+                    label="Amount (INR)"
+                    slotProps={{ htmlInput: { min: 1 } }}
+                    value={amount}
+                    onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
+                    required
+                  />
+                </Grid>
 
-              <Button type="submit" className="w-full" disabled={loading}>
-                Clear Credit
-              </Button>
-            </div>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="manage-payment-method-label">Payment Method</InputLabel>
+                    <Select
+                      labelId="manage-payment-method-label"
+                      label="Payment Method"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                    >
+                      <MenuItem value="CASH">CASH</MenuItem>
+                      <MenuItem value="UPI">UPI</MenuItem>
+                      <MenuItem value="OTHER">OTHER</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
 
-            {paymentMethod === "OTHER" && (
-              <div className="space-y-1.5 pt-2">
-                <Label htmlFor="clear-other-payment-method" className="text-xs">
-                  Specify Other Payment Method
-                </Label>
-                <Input
-                  id="clear-other-payment-method"
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <Button type="submit" variant="contained" fullWidth disabled={loading}>
+                    Clear Credit
+                  </Button>
+                </Grid>
+              </Grid>
+
+              {paymentMethod === 'OTHER' && (
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Specify Other Payment Method"
                   placeholder="e.g. Cheque, Card"
                   value={otherPaymentMethod}
                   onChange={(e) => setOtherPaymentMethod(e.target.value)}
                   required
                 />
-              </div>
-            )}
+              )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="clear-remarks" className="text-xs">
-                Payment Remarks (Optional)
-              </Label>
-              <Input
-                id="clear-remarks"
+              <TextField
+                fullWidth
+                size="small"
+                label="Payment Remarks (Optional)"
                 placeholder="E.g., Monthly bulk clearing by dept head"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
               />
-            </div>
-          </form>
+            </Stack>
+          </Paper>
 
-        <Separator />
+          <Divider />
 
-        {/* Payments History */}
-        <div className="space-y-2">
-          <h4 className="font-semibold text-sm">Credit Payments History</h4>
-          {payments.length > 0 ? (
-            <Table className="border rounded-md">
-              <TableHeader className="bg-muted/50">
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Method</TableHead>
-                  <TableHead>Cleared By</TableHead>
-                  <TableHead>Remarks</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[...payments].reverse().map((pay, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell className="text-xs">
-                      {new Date(pay.date).toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right font-medium text-emerald-700 dark:text-emerald-400">
-                      -{pay.amount.toLocaleString()} INR
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {pay.paymentMethod === "OTHER" && pay.otherPaymentMethod
-                          ? pay.otherPaymentMethod.toUpperCase()
-                          : pay.paymentMethod}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      {pay.paidBy?.name || "System"}
-                    </TableCell>
-                    <TableCell className="text-xs italic text-muted-foreground">
-                      {pay.remarks || "-"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="text-center py-6 text-sm text-muted-foreground border border-dashed rounded-lg">
-              No payments logged yet.
-            </div>
-          )}
-        </div>
-      </div>
+          <Box>
+            <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1.5 }}>
+              Credit Payments History
+            </Typography>
+            {payments.length > 0 ? (
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: 'action.hover' }}>
+                      <TableCell>Date</TableCell>
+                      <TableCell align="right">Amount</TableCell>
+                      <TableCell>Method</TableCell>
+                      <TableCell>Cleared By</TableCell>
+                      <TableCell>Remarks</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {[...payments].reverse().map((pay, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell sx={{ fontSize: '0.75rem' }}>
+                          {new Date(pay.date).toLocaleString()}
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600, color: 'success.dark' }}>
+                          -{pay.amount.toLocaleString()} INR
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={
+                              pay.paymentMethod === 'OTHER' && pay.otherPaymentMethod
+                                ? pay.otherPaymentMethod.toUpperCase()
+                                : pay.paymentMethod
+                            }
+                          />
+                        </TableCell>
+                        <TableCell sx={{ fontSize: '0.75rem' }}>
+                          {pay.paidBy?.name || 'System'}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: '0.75rem', fontStyle: 'italic', color: 'text.secondary' }}>
+                          {pay.remarks || '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            ) : (
+              <Paper variant="outlined" sx={{ py: 3, textAlign: 'center', borderStyle: 'dashed' }}>
+                <Typography variant="body2" color="text.secondary">
+                  No payments logged yet.
+                </Typography>
+              </Paper>
+            )}
+          </Box>
+        </Stack>
+      </DialogContent>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Close
+        </Button>
+      </DialogActions>
+    </>
   );
 };
+ManageCredit.isMui = true;
+ManageCredit.maxWidth = 'md';

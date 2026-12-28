@@ -114,7 +114,7 @@ export const UIProvider = ({ children }) => {
                         key={modal.id}
                         open
                         onClose={() => closeModalById(modal.id)}
-                        maxWidth={safeProps.maxWidth || 'sm'}
+                        maxWidth={safeProps.maxWidth || ModalContent.maxWidth || 'sm'}
                         fullWidth
                         scroll="paper"
                     >

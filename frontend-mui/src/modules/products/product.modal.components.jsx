@@ -1,134 +1,128 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
-  DialogClose,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@/components/ui/form";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { productCreateSchema, productEditSchema } from "./product.schema";
-import ProductForm from "./product.form";
-
+  Divider,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { productCreateSchema, productEditSchema } from './product.schema';
+import ProductForm from './product.form';
 
 const toVariantsMap = (variants = []) =>
   variants.reduce((acc, { key, values }) => {
     if (!key) return acc;
     acc[key] = values
-      .split(",")
+      .split(',')
       .map((v) => v.trim())
       .filter(Boolean);
     return acc;
   }, {});
 
-
 const toVariantsArray = (variants = {}) =>
   Object.entries(variants).map(([key, values]) => ({
     key,
-    values: Array.isArray(values) ? values.join(", ") : "",
+    values: Array.isArray(values) ? values.join(', ') : '',
   }));
 
-export const View = ({ product } = {}) => {
+export const View = ({ product, closeModal } = {}) => {
   const variants = product?.attributes || {};
   const variantEntries = Object.entries(variants);
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          {product?.name || "Product"}
-          <Badge variant={product?.active ? "default" : "secondary"}>
-            {product?.active ? "Active" : "Inactive"}
-          </Badge>
-        </DialogTitle>
-        <DialogDescription>
-          Created on{" "}
-          {product?.createdAt
-            ? new Date(product.createdAt).toLocaleDateString()
-            : "—"}
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <span>{product?.name || 'Product'}</span>
+          <Chip
+            size="small"
+            label={product?.active ? 'Active' : 'Inactive'}
+            color={product?.active ? 'primary' : 'default'}
+          />
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Created on{' '}
+          {product?.createdAt ? new Date(product.createdAt).toLocaleDateString() : '—'}
+        </Typography>
+      </DialogTitle>
 
-      <div className="grid gap-4 py-2">
-        {/* Description */}
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">
-            Description
-          </p>
-          <p className="text-sm">
-            {product?.description?.trim() || "No description provided."}
-          </p>
-        </div>
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Description
+            </Typography>
+            <Typography variant="body2">
+              {product?.description?.trim() || 'No description provided.'}
+            </Typography>
+          </Box>
 
-        <Separator />
+          <Divider />
 
-        {/* Variants */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">Variants</p>
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 1, display: 'block' }}>
+              Variants
+            </Typography>
 
-          {variantEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No variants defined.
-            </p>
-          ) : (
-            <div className="grid gap-2">
-              {variantEntries.map(([key, values]) => (
-                <div
-                  key={key}
-                  className="flex items-start justify-between gap-4 text-sm border-b pb-2 last:border-0"
-                >
-                  <span className="font-medium capitalize min-w-[80px]">
-                    {key}
-                  </span>
-                  <div className="flex flex-wrap gap-1 justify-end">
-                    {(Array.isArray(values) ? values : [values]).map((v) => (
-                      <Badge key={v} variant="outline">
-                        {v}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+            {variantEntries.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                No variants defined.
+              </Typography>
+            ) : (
+              <Stack spacing={1.25}>
+                {variantEntries.map(([key, values], idx) => (
+                  <Box key={key}>
+                    {idx > 0 && <Divider sx={{ mb: 1.25 }} />}
+                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
+                      <Typography variant="body2" fontWeight={500} sx={{ textTransform: 'capitalize', minWidth: 80 }}>
+                        {key}
+                      </Typography>
+                      <Stack direction="row" flexWrap="wrap" justifyContent="flex-end" spacing={0.5} useFlexGap>
+                        {(Array.isArray(values) ? values : [values]).map((v) => (
+                          <Chip key={v} size="small" variant="outlined" label={v} />
+                        ))}
+                      </Stack>
+                    </Stack>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+          </Box>
+        </Stack>
+      </DialogContent>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Close
+        </Button>
+      </DialogActions>
+    </>
   );
 };
+View.isMui = true;
 
 export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   const form = useForm({
     resolver: zodResolver(productCreateSchema),
     defaultValues: {
-      name: "",
-      description: "",
+      name: '',
+      description: '',
       variants: [],
     },
   });
 
   const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -139,36 +133,40 @@ export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Create Product</DialogTitle>
-        <DialogDescription>Enter details of the product</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Create Product
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Enter details of the product
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <ProductForm form={form} />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              loading={loading}
-              loadingText="Saving the product.."
-            >
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <ProductForm form={form} />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving the product..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
 
 export const Edit = ({
   product,
@@ -178,15 +176,14 @@ export const Edit = ({
   const form = useForm({
     resolver: zodResolver(productEditSchema),
     defaultValues: {
-      name: product?.name || "",
-      description: product?.description || "",
+      name: product?.name || '',
+      description: product?.description || '',
       variants: toVariantsArray(product?.attributes),
       active: product?.active ?? true,
     },
   });
 
   const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -197,38 +194,40 @@ export const Edit = ({
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Edit Product</DialogTitle>
-        <DialogDescription>Update details of {product?.name}</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Edit Product
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Update details of {product?.name}
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <ProductForm form={form} />
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <ProductForm form={form} />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
 
-
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              loading={loading}
-              loadingText="Saving the product.."
-            >
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving the product..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Edit.isMui = true;
 
 export const Delete = ({
   id,
@@ -236,21 +235,20 @@ export const Delete = ({
   closeModal = () => {},
   onConfirm = () => {},
 }) => (
-  <DialogContent className="sm:max-w-[425px]">
-    <DialogHeader>
-      <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
-      <DialogDescription>
-        This will be stored as deleted, this product record can be retrieved by
-        Admin.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+  <>
+    <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        This will be stored as deleted, this product record can be retrieved by Admin.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
-        variant="destructive"
+        variant="contained"
+        color="error"
         onClick={() => {
           onConfirm(id);
           closeModal();
@@ -258,63 +256,65 @@ export const Delete = ({
       >
         Delete
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Delete.isMui = true;
 
 export const Erase = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> This operation is a permanent delete. All data
-        related to this product will be lost.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> This operation is a permanent delete. All data related to this
+        product will be lost.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="error"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="destructive"
       >
         Delete Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Erase.isMui = true;
 
 export const Retrieve = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> This will retrieve the product. All related data
-        will be restored.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> This will retrieve the product. All related data will be restored.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="primary"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="default"
       >
         Retrieve
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Retrieve.isMui = true;
 
 export const ActiveStatus = ({
   id,
@@ -323,7 +323,7 @@ export const ActiveStatus = ({
   closeModal,
   loading = false,
 }) => {
-  const actionLabel = status ? "Deactivate" : "Activate";
+  const actionLabel = status ? 'Deactivate' : 'Activate';
   const isDeactivating = Boolean(status);
 
   const onConfirm = async () => {
@@ -334,56 +334,53 @@ export const ActiveStatus = ({
   };
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>{actionLabel} Product</DialogTitle>
-        <DialogDescription>
+    <>
+      <DialogTitle>
+        {actionLabel} Product
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           Confirm the status change for this product.
-        </DialogDescription>
-      </DialogHeader>
+        </Typography>
+      </DialogTitle>
 
-      <div className="rounded-lg border p-4 my-2">
-        {isDeactivating ? (
-          <div className="space-y-1 text-sm">
-            <p>
-              This will <strong className="text-destructive">deactivate</strong>{" "}
-              the product.
-            </p>
-            <p className="text-muted-foreground">
-              It will no longer be available for use until it is activated
-              again.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-1 text-sm">
-            <p>
-              This will <strong className="text-primary">activate</strong> the
-              product.
-            </p>
-            <p className="text-muted-foreground">
-              The product will become available again.
-            </p>
-          </div>
-        )}
-      </div>
+      <DialogContent dividers>
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          {isDeactivating ? (
+            <Stack spacing={0.5}>
+              <Typography variant="body2">
+                This will <Box component="strong" color="error.main">deactivate</Box> the product.
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                It will no longer be available for use until it is activated again.
+              </Typography>
+            </Stack>
+          ) : (
+            <Stack spacing={0.5}>
+              <Typography variant="body2">
+                This will <Box component="strong" color="primary.main">activate</Box> the product.
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                The product will become available again.
+              </Typography>
+            </Stack>
+          )}
+        </Paper>
+      </DialogContent>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={loading}>
-            Cancel
-          </Button>
-        </DialogClose>
-
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={closeModal} disabled={loading}>
+          Cancel
+        </Button>
         <Button
-          variant={isDeactivating ? "destructive" : "default"}
+          variant="contained"
+          color={isDeactivating ? 'error' : 'primary'}
           onClick={onConfirm}
           disabled={loading}
-          loading={loading}
-          loadingText="Updating..."
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
         >
-          {actionLabel}
+          {loading ? 'Updating...' : actionLabel}
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+ActiveStatus.isMui = true;
