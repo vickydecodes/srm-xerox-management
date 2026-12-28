@@ -1,227 +1,237 @@
-import * as React from "react"
-import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import * as React from 'react';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Divider from '@mui/material/Divider';
+import Box from '@mui/material/Box';
+import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
+const ContextMenuContext = React.createContext({
+  anchorPosition: null,
+  openAt: () => {},
+  close: () => {},
+});
 
-function ContextMenu({
-  ...props
-}) {
-  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
-}
+function ContextMenu({ children }) {
+  const [anchorPosition, setAnchorPosition] = React.useState(null);
 
-function ContextMenuTrigger({
-  ...props
-}) {
+  const openAt = React.useCallback((event) => {
+    event.preventDefault();
+    setAnchorPosition({
+      top: event.clientY - 2,
+      left: event.clientX + 2,
+    });
+  }, []);
+
+  const close = React.useCallback(() => setAnchorPosition(null), []);
+
+  const ctx = React.useMemo(
+    () => ({ anchorPosition, openAt, close }),
+    [anchorPosition, openAt, close]
+  );
+
   return (
-    <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
-  )
+    <ContextMenuContext.Provider value={ctx}>
+      {children}
+    </ContextMenuContext.Provider>
+  );
 }
 
-function ContextMenuGroup({
-  ...props
-}) {
+function ContextMenuTrigger({ children, className, ...props }) {
+  const { openAt } = React.useContext(ContextMenuContext);
   return (
-    <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
-  )
-}
-
-function ContextMenuPortal({
-  ...props
-}) {
-  return (
-    <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />
-  )
-}
-
-function ContextMenuSub({
-  ...props
-}) {
-  return <ContextMenuPrimitive.Sub data-slot="context-menu-sub" {...props} />
-}
-
-function ContextMenuRadioGroup({
-  ...props
-}) {
-  return (
-    <ContextMenuPrimitive.RadioGroup
-      data-slot="context-menu-radio-group"
+    <Box
+      data-slot="context-menu-trigger"
+      onContextMenu={openAt}
+      className={className}
       {...props}
-    />
-  )
+    >
+      {children}
+    </Box>
+  );
 }
 
-function ContextMenuSubTrigger({
-  className,
-  inset,
-  children,
-  ...props
-}) {
+function ContextMenuGroup({ children, ...props }) {
   return (
-    <ContextMenuPrimitive.SubTrigger
+    <div data-slot="context-menu-group" {...props}>
+      {children}
+    </div>
+  );
+}
+
+function ContextMenuPortal({ children }) {
+  return <>{children}</>;
+}
+
+function ContextMenuSub({ children }) {
+  return <div data-slot="context-menu-sub">{children}</div>;
+}
+
+function ContextMenuRadioGroup({ children, ...props }) {
+  return (
+    <div data-slot="context-menu-radio-group" role="radiogroup" {...props}>
+      {children}
+    </div>
+  );
+}
+
+function ContextMenuSubTrigger({ className, inset, children, ...props }) {
+  return (
+    <MenuItem
       data-slot="context-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        'flex items-center justify-between gap-2 text-sm',
+        inset && 'pl-8',
         className
       )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto" />
-    </ContextMenuPrimitive.SubTrigger>
-  )
+      <ChevronRightIcon className="ml-auto size-4" />
+    </MenuItem>
+  );
 }
 
-function ContextMenuSubContent({
-  className,
-  ...props
-}) {
+function ContextMenuSubContent({ className, children, ...props }) {
   return (
-    <ContextMenuPrimitive.SubContent
+    <Box
       data-slot="context-menu-sub-content"
-      className={cn(
-        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded-md border p-1 shadow-lg",
-        className
-      )}
+      className={cn('min-w-[8rem] p-1', className)}
       {...props}
-    />
-  )
+    >
+      {children}
+    </Box>
+  );
 }
 
-function ContextMenuContent({
-  className,
-  ...props
-}) {
+function ContextMenuContent({ className, children, ...props }) {
+  const { anchorPosition, close } = React.useContext(ContextMenuContext);
   return (
-    <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content
-        data-slot="context-menu-content"
-        className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-context-menu-content-available-height) min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md",
-          className
-        )}
-        {...props}
-      />
-    </ContextMenuPrimitive.Portal>
-  )
+    <Menu
+      data-slot="context-menu-content"
+      open={Boolean(anchorPosition)}
+      onClose={close}
+      anchorReference="anchorPosition"
+      anchorPosition={anchorPosition || undefined}
+      slotProps={{
+        paper: { className: cn('min-w-[8rem]', className), ...props },
+      }}
+    >
+      {children}
+    </Menu>
+  );
 }
 
 function ContextMenuItem({
   className,
   inset,
-  variant = "default",
+  variant = 'default',
+  onClick,
   ...props
 }) {
+  const { close } = React.useContext(ContextMenuContext);
   return (
-    <ContextMenuPrimitive.Item
+    <MenuItem
       data-slot="context-menu-item"
       data-inset={inset}
       data-variant={variant}
+      onClick={(e) => {
+        onClick?.(e);
+        close();
+      }}
       className={cn(
-        "focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        'flex items-center gap-2 text-sm',
+        inset && 'pl-8',
+        variant === 'destructive' && 'text-destructive',
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
 function ContextMenuCheckboxItem({
   className,
   children,
   checked,
+  onCheckedChange,
+  onClick,
   ...props
 }) {
   return (
-    <ContextMenuPrimitive.CheckboxItem
+    <MenuItem
       data-slot="context-menu-checkbox-item"
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
-      checked={checked}
+      role="menuitemcheckbox"
+      aria-checked={Boolean(checked)}
+      onClick={(e) => {
+        onClick?.(e);
+        onCheckedChange?.(!checked);
+      }}
+      className={cn('relative flex items-center gap-2 pl-8 text-sm', className)}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <ContextMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </ContextMenuPrimitive.ItemIndicator>
+        {checked && <CheckIcon className="size-4" />}
       </span>
       {children}
-    </ContextMenuPrimitive.CheckboxItem>
-  )
+    </MenuItem>
+  );
 }
 
-function ContextMenuRadioItem({
-  className,
-  children,
-  ...props
-}) {
+function ContextMenuRadioItem({ className, children, checked, ...props }) {
   return (
-    <ContextMenuPrimitive.RadioItem
+    <MenuItem
       data-slot="context-menu-radio-item"
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
+      role="menuitemradio"
+      aria-checked={Boolean(checked)}
+      className={cn('relative flex items-center gap-2 pl-8 text-sm', className)}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <ContextMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
-        </ContextMenuPrimitive.ItemIndicator>
+        {checked && <CircleIcon className="size-2 fill-current" />}
       </span>
       {children}
-    </ContextMenuPrimitive.RadioItem>
-  )
+    </MenuItem>
+  );
 }
 
-function ContextMenuLabel({
-  className,
-  inset,
-  ...props
-}) {
+function ContextMenuLabel({ className, inset, ...props }) {
   return (
-    <ContextMenuPrimitive.Label
+    <Box
       data-slot="context-menu-label"
       data-inset={inset}
       className={cn(
-        "text-foreground px-2 py-1.5 text-sm font-medium data-[inset]:pl-8",
+        'text-foreground px-2 py-1.5 text-sm font-medium',
+        inset && 'pl-8',
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-function ContextMenuSeparator({
-  className,
-  ...props
-}) {
+function ContextMenuSeparator({ className, ...props }) {
   return (
-    <ContextMenuPrimitive.Separator
+    <Divider
       data-slot="context-menu-separator"
-      className={cn("bg-border -mx-1 my-1 h-px", className)}
+      className={cn('my-1', className)}
       {...props}
     />
-  )
+  );
 }
 
-function ContextMenuShortcut({
-  className,
-  ...props
-}) {
+function ContextMenuShortcut({ className, ...props }) {
   return (
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "text-muted-foreground ml-auto text-xs tracking-widest",
+        'text-muted-foreground ml-auto text-xs tracking-widest',
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
 export {
@@ -240,4 +250,4 @@ export {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuRadioGroup,
-}
+};

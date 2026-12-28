@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import MuiButton from '@mui/material/Button';
 import MuiIconButton from '@mui/material/IconButton';
@@ -64,18 +63,17 @@ const Button = React.forwardRef(function Button(
   },
   ref
 ) {
-  if (asChild) {
-    return (
-      <Slot
-        ref={ref}
-        data-slot="button"
-        className={cn(buttonVariants({ variant, size, className }))}
-        disabled={loading || disabled}
-        {...props}
-      >
-        {children}
-      </Slot>
-    );
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      ref,
+      'data-slot': 'button',
+      className: cn(
+        buttonVariants({ variant, size, className }),
+        children.props.className
+      ),
+      disabled: loading || disabled || children.props.disabled,
+    });
   }
 
   const mapped = muiVariantMap[variant] || muiVariantMap.default;

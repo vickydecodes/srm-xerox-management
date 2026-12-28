@@ -1,64 +1,136 @@
-import * as React from "react"
-import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { ChevronDownIcon } from "lucide-react"
+'use client';
 
-import { cn } from "@/lib/utils"
+import * as React from 'react';
+import MuiAccordion from '@mui/material/Accordion';
+import MuiAccordionSummary from '@mui/material/AccordionSummary';
+import MuiAccordionDetails from '@mui/material/AccordionDetails';
+import Box from '@mui/material/Box';
+import { ChevronDownIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const AccordionContext = React.createContext({
+  type: 'single',
+  value: undefined,
+  toggle: () => {},
+});
+
+const AccordionItemContext = React.createContext({
+  value: undefined,
+  expanded: false,
+  disabled: false,
+});
 
 function Accordion({
-  ...props
-}) {
-  return <AccordionPrimitive.Root data-slot="accordion" {...props} />
-}
-
-function AccordionItem({
-  className,
-  ...props
-}) {
-  return (
-    <AccordionPrimitive.Item
-      data-slot="accordion-item"
-      className={cn("border-b last:border-b-0", className)}
-      {...props}
-    />
-  )
-}
-
-function AccordionTrigger({
+  type = 'single',
+  collapsible = true,
+  value: controlledValue,
+  defaultValue,
+  onValueChange,
   className,
   children,
   ...props
 }) {
+  const [uncontrolledValue, setUncontrolledValue] = React.useState(
+    defaultValue ?? (type === 'multiple' ? [] : '')
+  );
+  const isControlled = controlledValue !== undefined;
+  const currentValue = isControlled ? controlledValue : uncontrolledValue;
+
+  const toggle = React.useCallback(
+    (itemValue) => {
+      if (type === 'multiple') {
+        const list = Array.isArray(currentValue) ? currentValue : [];
+        const next = list.includes(itemValue)
+          ? list.filter((v) => v !== itemValue)
+          : [...list, itemValue];
+        if (!isControlled) setUncontrolledValue(next);
+        onValueChange?.(next);
+        return;
+      }
+      const next =
+        currentValue === itemValue && collapsible ? '' : itemValue;
+      if (!isControlled) setUncontrolledValue(next);
+      onValueChange?.(next);
+    },
+    [type, collapsible, currentValue, isControlled, onValueChange]
+  );
+
+  const ctx = React.useMemo(
+    () => ({ type, value: currentValue, toggle }),
+    [type, currentValue, toggle]
+  );
+
   return (
-    <AccordionPrimitive.Header className="flex">
-      <AccordionPrimitive.Trigger
-        data-slot="accordion-trigger"
-        className={cn(
-          "focus-visible:border-ring focus-visible:ring-ring/50 flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
-          className
-        )}
+    <AccordionContext.Provider value={ctx}>
+      <Box data-slot="accordion" className={className} {...props}>
+        {children}
+      </Box>
+    </AccordionContext.Provider>
+  );
+}
+
+function AccordionItem({ className, value, disabled = false, children, ...props }) {
+  const { type, value: activeValue, toggle } = React.useContext(AccordionContext);
+  const expanded =
+    type === 'multiple'
+      ? Array.isArray(activeValue) && activeValue.includes(value)
+      : activeValue === value;
+
+  const itemCtx = React.useMemo(
+    () => ({ value, expanded, disabled }),
+    [value, expanded, disabled]
+  );
+
+  return (
+    <AccordionItemContext.Provider value={itemCtx}>
+      <MuiAccordion
+        data-slot="accordion-item"
+        data-state={expanded ? 'open' : 'closed'}
+        expanded={expanded}
+        disabled={disabled}
+        disableGutters
+        elevation={0}
+        onChange={() => toggle(value)}
+        className={cn('border-b last:border-b-0', className)}
+        sx={{
+          backgroundColor: 'transparent',
+          '&::before': { display: 'none' },
+        }}
         {...props}
       >
         {children}
-        <ChevronDownIcon className="text-muted-foreground pointer-events-none size-4 shrink-0 translate-y-0.5 transition-transform duration-200" />
-      </AccordionPrimitive.Trigger>
-    </AccordionPrimitive.Header>
-  )
+      </MuiAccordion>
+    </AccordionItemContext.Provider>
+  );
 }
 
-function AccordionContent({
-  className,
-  children,
-  ...props
-}) {
+function AccordionTrigger({ className, children, ...props }) {
   return (
-    <AccordionPrimitive.Content
-      data-slot="accordion-content"
-      className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down overflow-hidden text-sm"
+    <MuiAccordionSummary
+      data-slot="accordion-trigger"
+      expandIcon={
+        <ChevronDownIcon className="text-muted-foreground size-4 shrink-0" />
+      }
+      className={cn('text-left text-sm font-medium', className)}
+      sx={{ px: 0, minHeight: 48 }}
       {...props}
     >
-      <div className={cn("pt-0 pb-4", className)}>{children}</div>
-    </AccordionPrimitive.Content>
-  )
+      {children}
+    </MuiAccordionSummary>
+  );
 }
 
-export { Accordion, AccordionItem, AccordionTrigger, AccordionContent }
+function AccordionContent({ className, children, ...props }) {
+  return (
+    <MuiAccordionDetails
+      data-slot="accordion-content"
+      className={cn('pt-0 pb-4 text-sm', className)}
+      sx={{ px: 0, pt: 0, pb: 2 }}
+      {...props}
+    >
+      {children}
+    </MuiAccordionDetails>
+  );
+}
+
+export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };

@@ -1,8 +1,17 @@
 "use client"
 
 import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
 import { cva } from "class-variance-authority"
+
+function SlotShim({ children, className, ...props }) {
+  if (React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      className: [className, children.props.className].filter(Boolean).join(" "),
+    })
+  }
+  return children ?? null
+}
 import { PanelLeftIcon } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -382,7 +391,7 @@ function SidebarGroupLabel({
   asChild = false,
   ...props
 }) {
-  const Comp = asChild ? Slot : "div"
+  const Comp = asChild ? SlotShim : "div"
 
   return (
     <Comp
@@ -403,7 +412,7 @@ function SidebarGroupAction({
   asChild = false,
   ...props
 }) {
-  const Comp = asChild ? Slot : "button"
+  const Comp = asChild ? SlotShim : "button"
 
   return (
     <Comp
@@ -488,7 +497,7 @@ function SidebarMenuButton({
   className,
   ...props
 }) {
-  const Comp = asChild ? Slot : "button"
+  const Comp = asChild ? SlotShim : "button"
   const { isMobile, state } = useSidebar()
 
   const button = (
@@ -531,7 +540,7 @@ function SidebarMenuAction({
   showOnHover = false,
   ...props
 }) {
-  const Comp = asChild ? Slot : "button"
+  const Comp = asChild ? SlotShim : "button"
 
   return (
     <Comp
@@ -648,7 +657,7 @@ function SidebarMenuSubButton({
   className,
   ...props
 }) {
-  const Comp = asChild ? Slot : "a"
+  const Comp = asChild ? SlotShim : "a"
 
   return (
     <Comp

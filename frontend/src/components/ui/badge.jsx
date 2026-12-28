@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import Chip from '@mui/material/Chip';
 import { cn } from '@/lib/utils';
@@ -40,16 +39,16 @@ function Badge({
   sx,
   ...props
 }) {
-  if (asChild) {
-    return (
-      <Slot
-        data-slot="badge"
-        className={cn(badgeVariants({ variant }), className)}
-        {...props}
-      >
-        {children}
-      </Slot>
-    );
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      'data-slot': 'badge',
+      className: cn(
+        badgeVariants({ variant }),
+        className,
+        children.props.className
+      ),
+    });
   }
 
   const mapped = muiChipMap[variant] || muiChipMap.default;
