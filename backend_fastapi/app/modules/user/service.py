@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
 from app.core.utils.pagination import paginate_query
-from app.modules.auth.service import hash_password
+from app.modules.auth.service import hash_password_async
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
 from app.modules.shop.models import Shop
@@ -109,7 +109,7 @@ async def create_user(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
         email=data["email"],
         phone=data["phone"],
         address=data.get("address"),
-        password=hash_password(raw_password),
+        password=await hash_password_async(raw_password),
         role=role,
         branch=data.get("branch") or None,
         department=data.get("department") or None,
@@ -193,7 +193,7 @@ async def update_user(
 
     for key, value in data.items():
         if key == "password" and value:
-            user.password = hash_password(value)
+            user.password = await hash_password_async(value)
         elif hasattr(user, key):
             setattr(user, key, value if value != "" else None)
 

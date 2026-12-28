@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.bill.models import Bill, BillItem
@@ -184,13 +184,21 @@ async def get_super_admin_dashboard(
     db: AsyncSession, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    branch_count = (await db.execute(select(func.count()).select_from(Branch).where(Branch.active == True, Branch.deleted == False))).scalar() or 0
-    dept_count = (await db.execute(select(func.count()).select_from(Department).where(Department.active == True, Department.deleted == False))).scalar() or 0
-    user_count = (await db.execute(select(func.count()).select_from(User).where(User.active == True, User.deleted == False))).scalar() or 0
-    product_count = (await db.execute(select(func.count()).select_from(Product).where(Product.active == True, Product.deleted == False))).scalar() or 0
-    service_count = (await db.execute(select(func.count()).select_from(Service).where(Service.active == True, Service.deleted == False))).scalar() or 0
-    pending_approvals = (await db.execute(select(func.count()).select_from(Order).where(Order.status == "pending", Order.deleted == False))).scalar() or 0
-    unbilled_reqs = (await db.execute(select(func.count()).select_from(Order).where(Order.status == "in_progress", Order.deleted == False))).scalar() or 0
+    # Single round-trip for all 7 dashboard KPI counts
+    counts_row = (
+        await db.execute(
+            text(
+                'SELECT '
+                '(SELECT COUNT(*) FROM "Branch" WHERE active = true AND deleted = false) AS branches, '
+                '(SELECT COUNT(*) FROM "Department" WHERE active = true AND deleted = false) AS departments, '
+                '(SELECT COUNT(*) FROM "User" WHERE active = true AND deleted = false) AS users, '
+                '(SELECT COUNT(*) FROM "Product" WHERE active = true AND deleted = false) AS products, '
+                '(SELECT COUNT(*) FROM "Service" WHERE active = true AND deleted = false) AS services, '
+                '(SELECT COUNT(*) FROM "Order" WHERE status = \'pending\' AND deleted = false) AS pending_approvals, '
+                '(SELECT COUNT(*) FROM "Order" WHERE status = \'in_progress\' AND deleted = false) AS unbilled_reqs'
+            )
+        )
+    ).mappings().one()
 
     bills = await _load_bills_with_items(db, select(Bill).where(Bill.deleted == False), start, end)
     paid = [b for b in bills if b["status"] == "PAID"]
@@ -198,15 +206,15 @@ async def get_super_admin_dashboard(
 
     return {
         "stats": {
-            "branches": branch_count,
-            "departments": dept_count,
-            "users": user_count,
-            "products": product_count,
-            "services": service_count,
+            "branches": int(counts_row["branches"] or 0),
+            "departments": int(counts_row["departments"] or 0),
+            "users": int(counts_row["users"] or 0),
+            "products": int(counts_row["products"] or 0),
+            "services": int(counts_row["services"] or 0),
             "totalBills": len(bills),
             "totalRevenue": revenue["total"],
-            "pendingApprovals": pending_approvals,
-            "unbilledRequisitions": unbilled_reqs,
+            "pendingApprovals": int(counts_row["pending_approvals"] or 0),
+            "unbilledRequisitions": int(counts_row["unbilled_reqs"] or 0),
         },
         "monthlyRevenue": revenue["monthly"],
         "paymentMethods": _summarize_payment_methods(paid),
@@ -221,14 +229,19 @@ async def get_branch_admin_dashboard(
     db: AsyncSession, branch_id: str, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    dept_count = (await db.execute(select(func.count()).select_from(Department).where(Department.branch == branch_id, Department.active == True, Department.deleted == False))).scalar() or 0
-    user_count = (await db.execute(select(func.count()).select_from(User).where(User.branch == branch_id, User.active == True, User.deleted == False))).scalar() or 0
-    inv_count = (await db.execute(select(func.count()).select_from(InventoryProduct).where(InventoryProduct.active == True, InventoryProduct.deleted == False))).scalar() or 0
-
-    orders_res = await db.execute(select(Order).where(Order.branch == branch_id, Order.deleted == False))
-    pending_orders = sum(
-        1 for o in orders_res.scalars() if (o.branchAdminApproval or {}).get("status") == "pending"
-    )
+    # Single round-trip for branch KPI counts + SQL JSONB pending-approval count
+    counts_row = (
+        await db.execute(
+            text(
+                'SELECT '
+                '(SELECT COUNT(*) FROM "Department" WHERE branch = :bid AND active = true AND deleted = false) AS departments, '
+                '(SELECT COUNT(*) FROM "User" WHERE branch = :bid AND active = true AND deleted = false) AS users, '
+                '(SELECT COUNT(*) FROM "InventoryProduct" WHERE active = true AND deleted = false) AS inv_products, '
+                '(SELECT COUNT(*) FROM "Order" WHERE branch = :bid AND deleted = false AND ("branchAdminApproval"->>\'status\') = \'pending\') AS pending_orders'
+            ),
+            {"bid": branch_id},
+        )
+    ).mappings().one()
 
     bills = await _load_bills_with_items(
         db, select(Bill).where(Bill.branch == branch_id, Bill.deleted == False), start, end
@@ -238,17 +251,17 @@ async def get_branch_admin_dashboard(
 
     return {
         "stats": {
-            "departments": dept_count,
-            "users": user_count,
+            "departments": int(counts_row["departments"] or 0),
+            "users": int(counts_row["users"] or 0),
             "totalBills": len(bills),
-            "inventoryProducts": inv_count,
+            "inventoryProducts": int(counts_row["inv_products"] or 0),
             "totalRevenue": revenue["total"],
         },
         "monthlyRevenue": revenue["monthly"],
         "paymentMethods": _summarize_payment_methods(paid),
         "departmentRevenue": await _summarize_department_revenue(db, paid),
         "recentBills": _strip_dt(bills),
-        "pendingOrders": pending_orders,
+        "pendingOrders": int(counts_row["pending_orders"] or 0),
         "topItems": _summarize_top_items(paid),
         "billsByStatus": _summarize_bills_by_status(bills),
     }
@@ -259,8 +272,17 @@ async def get_department_admin_dashboard(
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
     dept = (await db.execute(select(Department).where(Department.id == department_id))).scalar_one_or_none()
-    users_count = (await db.execute(select(func.count()).select_from(User).where(User.department == department_id, User.active == True, User.deleted == False))).scalar() or 0
-    unbilled_reqs = (await db.execute(select(func.count()).select_from(Order).where(Order.department == department_id, Order.status == "in_progress", Order.deleted == False))).scalar() or 0
+    counts_row = (
+        await db.execute(
+            text(
+                'SELECT '
+                '(SELECT COUNT(*) FROM "User" WHERE department = :did AND active = true AND deleted = false) AS users, '
+                '(SELECT COUNT(*) FROM "Order" WHERE department = :did AND status = \'in_progress\' AND deleted = false) AS unbilled_reqs, '
+                '(SELECT COALESCE(SUM(total), 0.0) FROM "Bill" WHERE department = :did AND status = \'UNPAID\' AND "paymentMethod" = \'CREDIT\' AND deleted = false) AS fallback_outstanding'
+            ),
+            {"did": department_id},
+        )
+    ).mappings().one()
 
     ord_stmt = select(Order).where(Order.department == department_id, Order.deleted == False)
     if start is not None:
@@ -286,24 +308,14 @@ async def get_department_admin_dashboard(
     paid = [b for b in bills if b["status"] == "PAID"]
     revenue = _summarize_revenue(paid)
 
-    unpaid_credit_res = await db.execute(
-        select(func.coalesce(func.sum(Bill.total), 0.0)).where(
-            Bill.department == department_id,
-            Bill.status == "UNPAID",
-            Bill.paymentMethod == "CREDIT",
-            Bill.deleted == False,
-        )
-    )
-    fallback_outstanding = float(unpaid_credit_res.scalar() or 0.0)
-
     return {
         "stats": {
-            "users": users_count,
+            "users": int(counts_row["users"] or 0),
             "totalBills": len(bills),
             "totalSpend": revenue["total"],
-            "outstandingCredit": dept.outstandingCredit if (dept and dept.outstandingCredit is not None) else fallback_outstanding,
+            "outstandingCredit": dept.outstandingCredit if (dept and dept.outstandingCredit is not None) else float(counts_row["fallback_outstanding"] or 0.0),
             "creditBalance": dept.creditBalance if (dept and dept.creditBalance is not None) else 0.0,
-            "pendingOrders": unbilled_reqs,
+            "pendingOrders": int(counts_row["unbilled_reqs"] or 0),
         },
         "recentOrders": recent_orders,
         "recentBills": _strip_dt(bills),

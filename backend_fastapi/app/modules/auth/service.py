@@ -1,5 +1,6 @@
 import bcrypt
 from fastapi import HTTPException
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +44,14 @@ def hash_password(plain_password: str) -> str:
     ).decode("utf-8")
 
 
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    return await run_in_threadpool(verify_password, plain_password, hashed_password)
+
+
+async def hash_password_async(plain_password: str) -> str:
+    return await run_in_threadpool(hash_password, plain_password)
+
+
 async def authenticate_user(db: AsyncSession, login_id: str, password: str) -> User:
     result = await db.execute(
         select(User).where(User.login_id == login_id, User.deleted.is_(False))
@@ -55,7 +64,7 @@ async def authenticate_user(db: AsyncSession, login_id: str, password: str) -> U
             status_code=401,
             detail="Your account has been deactivated. Please contact admin.",
         )
-    if not verify_password(password, user.password):
+    if not await verify_password_async(password, user.password):
         raise HTTPException(status_code=401, detail="Invalid password")
     return user
 
@@ -77,9 +86,9 @@ async def change_password(
     new_password: str,
 ) -> None:
     user = await get_user_by_id(db, user_id)
-    if not verify_password(old_password, user.password):
+    if not await verify_password_async(old_password, user.password):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
-    user.password = hash_password(new_password)
+    user.password = await hash_password_async(new_password)
     await db.commit()
 
 
@@ -89,5 +98,5 @@ async def admin_reset_password(
     new_password: str,
 ) -> None:
     user = await get_user_by_id(db, target_user_id)
-    user.password = hash_password(new_password)
+    user.password = await hash_password_async(new_password)
     await db.commit()

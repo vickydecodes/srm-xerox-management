@@ -25,21 +25,12 @@ def _generate_bill_code() -> str:
     return f"BILL-{stamp}-{uuid.uuid4().hex[:6].upper()}"
 
 
-async def _resolve_material_inventory_id(db: AsyncSession, raw_id: Any) -> str | None:
+def _extract_raw_id(raw_id: Any) -> str | None:
     if isinstance(raw_id, dict):
         id_str = raw_id.get("_id") or raw_id.get("id")
     else:
         id_str = raw_id
-    if not id_str:
-        return None
-    id_str = str(id_str)
-    res = await db.execute(
-        select(InventoryProduct.id)
-        .where(or_(InventoryProduct.id == id_str, InventoryProduct.product == id_str))
-        .limit(1)
-    )
-    row = res.scalar_one_or_none()
-    return row if row else id_str
+    return str(id_str) if id_str else None
 
 
 async def adjust_stock_for_bill(
@@ -54,12 +45,35 @@ async def adjust_stock_for_bill(
     }
 
     service_map: dict[str, Service] = {}
+    raw_material_ids: set[str] = set()
     if service_ids:
         res = await db.execute(select(Service).where(Service.id.in_(service_ids)))
         for s in res.scalars():
             service_map[str(s.id)] = s
+            if isinstance(s.materials, list):
+                for m in s.materials:
+                    if isinstance(m, dict):
+                        rid = _extract_raw_id(m.get("product"))
+                        if rid:
+                            raw_material_ids.add(rid)
 
-    async def build_qty_map(items: list[dict[str, Any]]) -> dict[str, int]:
+    # Batch-resolve all service material IDs in a single query (eliminates N+1)
+    material_id_map: dict[str, str] = {}
+    if raw_material_ids:
+        ip_res = await db.execute(
+            select(InventoryProduct.id, InventoryProduct.product).where(
+                or_(
+                    InventoryProduct.id.in_(raw_material_ids),
+                    InventoryProduct.product.in_(raw_material_ids),
+                )
+            )
+        )
+        for ip_id, prod_id in ip_res.all():
+            material_id_map[str(ip_id)] = str(ip_id)
+            if prod_id:
+                material_id_map[str(prod_id)] = str(ip_id)
+
+    def build_qty_map(items: list[dict[str, Any]]) -> dict[str, int]:
         qty_map: dict[str, int] = {}
         for item in items:
             itype = item.get("type")
@@ -73,15 +87,16 @@ async def adjust_stock_for_bill(
                     for m in svc.materials:
                         if not isinstance(m, dict):
                             continue
-                        m_id = await _resolve_material_inventory_id(db, m.get("product"))
-                        if not m_id:
+                        raw_mid = _extract_raw_id(m.get("product"))
+                        if not raw_mid:
                             continue
+                        m_id = material_id_map.get(raw_mid, raw_mid)
                         m_qty = int(qty * float(m.get("quantity") or 1))
                         qty_map[m_id] = qty_map.get(m_id, 0) + m_qty
         return qty_map
 
-    old_map = await build_qty_map(old_items)
-    new_map = await build_qty_map(new_items)
+    old_map = build_qty_map(old_items)
+    new_map = build_qty_map(new_items)
 
     all_ids = set(old_map.keys()) | set(new_map.keys())
     for item_id in all_ids:
