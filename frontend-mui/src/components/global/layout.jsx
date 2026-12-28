@@ -102,10 +102,12 @@ function SidebarItem({ link, open, active, onClick, isDanger = false }) {
             {open && (
                 <ListItemText
                     primary={link.label}
-                    primaryTypographyProps={{
-                        fontSize: '0.875rem',
-                        fontWeight: active ? 600 : 500,
-                        noWrap: true,
+                    slotProps={{
+                        primary: {
+                            fontSize: '0.875rem',
+                            fontWeight: active ? 600 : 500,
+                            noWrap: true,
+                        },
                     }}
                 />
             )}
@@ -150,9 +152,9 @@ export default function Layout({ routes, logoutComponent }) {
                 display: 'flex',
                 flexDirection: 'column',
                 height: '100%',
-                overflowX: 'hidden',
-                overflowY: 'auto',
-                py: 2,
+                overflow: 'hidden',
+                pt: 2,
+                pb: 1,
             }}
         >
             <Box
@@ -161,7 +163,8 @@ export default function Layout({ routes, logoutComponent }) {
                     alignItems: 'center',
                     justifyContent: isDesktop && !sidebarOpen ? 'center' : 'space-between',
                     px: isDesktop && !sidebarOpen ? 1 : 2,
-                    mb: 2,
+                    mb: 1.5,
+                    flexShrink: 0,
                 }}
             >
                 {sidebarOpen ? <Logo role={role} /> : <LogoIcon />}
@@ -172,7 +175,39 @@ export default function Layout({ routes, logoutComponent }) {
                 )}
             </Box>
 
-            <List sx={{ flex: 1, pt: 1 }}>
+            <List
+                sx={{
+                    flex: 1,
+                    pt: 0.5,
+                    pb: 2,
+                    overflowX: 'hidden',
+                    overflowY: 'auto',
+                    scrollBehavior: 'smooth',
+                    overscrollBehavior: 'contain',
+                    scrollbarWidth: 'thin',
+                    scrollbarColor: 'transparent transparent',
+                    '&:hover': {
+                        scrollbarColor: 'rgba(100, 116, 139, 0.35) transparent',
+                    },
+                    '&::-webkit-scrollbar': {
+                        width: 5,
+                    },
+                    '&::-webkit-scrollbar-track': {
+                        backgroundColor: 'transparent',
+                    },
+                    '&::-webkit-scrollbar-thumb': {
+                        backgroundColor: 'transparent',
+                        borderRadius: 999,
+                        transition: 'background-color 0.25s ease',
+                    },
+                    '&:hover::-webkit-scrollbar-thumb': {
+                        backgroundColor: 'rgba(100, 116, 139, 0.35)',
+                    },
+                    '&::-webkit-scrollbar-thumb:hover': {
+                        backgroundColor: 'rgba(100, 116, 139, 0.6)',
+                    },
+                }}
+            >
                 {routes
                     .filter((route) => !route.hidden)
                     .map((route) => (
@@ -311,12 +346,21 @@ export default function Layout({ routes, logoutComponent }) {
                     <>
                         <Stack
                             direction={{ xs: 'column', sm: 'row' }}
-                            alignItems={{ xs: 'flex-start', sm: 'center' }}
-                            justifyContent="space-between"
                             spacing={3}
-                            sx={{ px: { md: 1 }, mb: 4, mt: 1, pb: 3 }}
+                            sx={{
+                                alignItems: { xs: 'flex-start', sm: 'center' },
+                                justifyContent: 'space-between',
+                                px: { md: 1 },
+                                mb: 4,
+                                mt: 1,
+                                pb: 3,
+                            }}
                         >
-                            <Stack direction="row" alignItems="center" spacing={2.5} sx={{ flex: 1, minWidth: 0 }}>
+                            <Stack
+                                direction="row"
+                                spacing={2.5}
+                                sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}
+                            >
                                 <Box
                                     component="img"
                                     src="/final_logo.svg"
@@ -330,7 +374,15 @@ export default function Layout({ routes, logoutComponent }) {
                                     }}
                                 />
                                 <Box sx={{ minWidth: 0, flex: 1 }}>
-                                    <Stack direction="row" flexWrap="wrap" alignItems="center" columnGap={1.5} rowGap={0.5}>
+                                    <Stack
+                                        direction="row"
+                                        sx={{
+                                            flexWrap: 'wrap',
+                                            alignItems: 'center',
+                                            columnGap: 1.5,
+                                            rowGap: 0.5,
+                                        }}
+                                    >
                                         <Typography
                                             variant="h4"
                                             component="span"
@@ -373,7 +425,11 @@ export default function Layout({ routes, logoutComponent }) {
                                 </Box>
                             </Stack>
 
-                            <Stack direction="row" alignItems="center" spacing={2.5} sx={{ flexShrink: 0 }}>
+                            <Stack
+                                direction="row"
+                                spacing={2.5}
+                                sx={{ alignItems: 'center', flexShrink: 0 }}
+                            >
                                 <LiveClock />
                                 <Tooltip title="Search commands (Ctrl+K)">
                                     <IconButton
