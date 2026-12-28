@@ -4,7 +4,7 @@ import { useApi } from "@/core/contexts/api.context";
 import { useLoader } from "@/core/hooks/useLoader";
 import { useUI } from "@/core/contexts/ui.context";
 import { DepartmentReportModal } from "@/modules/department/department-report.modal";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import { FileText } from "lucide-react";
 import paginator from "@/core/utils/paginate.util";
 import sorter from "@/core/utils/sorter.util";

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Eye, Printer, FileDown } from "lucide-react";
 import { printPdf, downloadDocx } from "@/core/api/api.service";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 
 const printEventOrderPdf = async (orderId) => {
   try {

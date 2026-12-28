@@ -1,35 +1,71 @@
-import {
-  Menubar,
-  MenubarMenu,
-  MenubarTrigger,
-  MenubarContent,
-  MenubarItem,
-  MenubarSeparator,
-} from '@/components/ui/menubar';
-import { Button } from './button';
+import * as React from 'react';
+import { Button, Divider, Menu, MenuItem, Stack } from '@mui/material';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 
 export function TableMenubar({ config, reset }) {
+  const [anchorEl, setAnchorEl] = React.useState(null);
+  const [activeMenu, setActiveMenu] = React.useState(null);
+
+  const handleOpen = (event, title) => {
+    setAnchorEl(event.currentTarget);
+    setActiveMenu(title);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+    setActiveMenu(null);
+  };
+
   return (
-    <Menubar className={'px-3 py-4'}>
+    <Stack
+      direction="row"
+      alignItems="center"
+      spacing={0.5}
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
+        px: 1,
+        py: 0.5,
+        bgcolor: 'background.paper',
+      }}
+    >
       {config.map((menu) => (
-        <MenubarMenu key={menu.title}>
-          <MenubarTrigger>{menu.title}</MenubarTrigger>
-          <MenubarContent>
+        <React.Fragment key={menu.title}>
+          <Button
+            size="small"
+            color="inherit"
+            endIcon={<KeyboardArrowDownIcon fontSize="small" />}
+            onClick={(e) => handleOpen(e, menu.title)}
+          >
+            {menu.title}
+          </Button>
+          <Menu
+            anchorEl={anchorEl}
+            open={activeMenu === menu.title}
+            onClose={handleClose}
+          >
             {menu.items.map((item, idx) =>
               item.separator ? (
-                <MenubarSeparator key={idx} />
+                <Divider key={idx} />
               ) : (
-                <MenubarItem key={idx} onClick={(e) => item.action(e)}>
+                <MenuItem
+                  key={idx}
+                  onClick={(e) => {
+                    handleClose();
+                    item.action(e);
+                  }}
+                >
                   {item.label}
-                </MenubarItem>
+                </MenuItem>
               )
             )}
-          </MenubarContent>
-        </MenubarMenu>
+          </Menu>
+        </React.Fragment>
       ))}
       <Button
-        variant="ghost"
-        className="text-red-600 hover:text-red-700 bg-transparent h-[30px] px-3 rounded-0 py-1"
+        size="small"
+        color="error"
         onClick={(e) => {
           e.preventDefault();
           reset?.();
@@ -37,6 +73,6 @@ export function TableMenubar({ config, reset }) {
       >
         Reset
       </Button>
-    </Menubar>
+    </Stack>
   );
 }

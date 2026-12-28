@@ -38,7 +38,7 @@ import {
   Coins,
 } from "lucide-react";
 import api, { downloadDocx, printPdf } from "@/core/api/api.service";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 
 export const DepartmentReportModal = ({ department, departmentId, closeModal }) => {
   const deptId =

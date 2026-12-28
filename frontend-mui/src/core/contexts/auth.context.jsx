@@ -12,7 +12,7 @@ import { createCrud } from "../factory/entity.crud";
 import { setupInterceptors } from "../api/api.service";
 import { flushSync } from "react-dom";
 import { uiRef } from "../bridge/ui.ref";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import handleApiError from "../errors/error.handler";
 import AppLoader from "@/components/global/loader";
 

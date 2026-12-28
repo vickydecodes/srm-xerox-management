@@ -17,7 +17,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import {
   IconUser,
   IconMail,

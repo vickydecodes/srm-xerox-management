@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useApi } from "@/core/contexts/api.context";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import {
   IconBuildingCommunity,
   IconUsers,

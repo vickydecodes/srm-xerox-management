@@ -23,7 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { useLoader } from "@/core/hooks/useLoader";
 import React, { useEffect } from "react";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {

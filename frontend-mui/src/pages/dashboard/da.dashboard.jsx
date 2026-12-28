@@ -7,7 +7,7 @@ import { useApi } from "@/core/contexts/api.context";
 import { useAuth } from "@/core/contexts/auth.context";
 import { useUI } from "@/core/contexts/ui.context";
 import { DepartmentReportModal } from "@/modules/department/department-report.modal";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import {
   IconBuildingCommunity,
   IconUsers,

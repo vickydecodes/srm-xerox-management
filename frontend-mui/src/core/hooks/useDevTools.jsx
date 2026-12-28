@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 
 export const useDevTools = () => {
     const hasShownToast = useRef(false);

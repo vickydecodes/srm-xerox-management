@@ -16,7 +16,7 @@ import { MoreHorizontal, Printer, Eye, FileDown } from "lucide-react";
 import { Hint } from "@/core/utils/tooltip.util";
 import { printPdf, downloadDocx } from "@/core/api/api.service";
 import { useAuth } from "@/core/contexts/auth.context";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 
 export const printBillPdf = async (billId) => {
   try {

@@ -26,7 +26,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/core/contexts/auth.context";
 import { approvalSchema } from "./event-order.schema";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import formatdate from "@/core/utils/formatdate.util";
 
 const statusStyles = {

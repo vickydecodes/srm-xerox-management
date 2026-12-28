@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { notify as toast } from '@/core/contexts/toast.context';
 import handleApiError from '@/core/errors/error.handler';
 import { apiRequest } from '../api/api.request';
 import { camelToTitle } from '../utils/helper.utils';

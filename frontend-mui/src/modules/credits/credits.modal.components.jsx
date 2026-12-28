@@ -26,7 +26,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { useLoader } from "@/core/hooks/useLoader";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import { IconCreditCard, IconBuildingCommunity, IconEye } from "@tabler/icons-react";
 import { useUI } from "@/core/contexts/ui.context";
 import { modals as billModals } from "../bill/bill.modals";

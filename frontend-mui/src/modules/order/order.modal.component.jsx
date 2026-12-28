@@ -34,7 +34,7 @@ import OrderForm from "./order.form";
 import { useLoader } from "@/core/hooks/useLoader";
 import { useEffect } from "react";
 import { Mail } from "lucide-react";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 
 const statusStyles = {
   draft:

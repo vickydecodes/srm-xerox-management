@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
+import { notify as toast } from '@/core/contexts/toast.context';
 import {
   IconCalendarEvent,
   IconPrinter,

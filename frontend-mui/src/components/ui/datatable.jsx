@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import {
   flexRender,
@@ -7,34 +5,32 @@ import {
   getFilteredRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-
-import {
+  Box,
+  Button,
+  Checkbox,
+  CircularProgress,
+  InputAdornment,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
-  TableHeader,
   TableRow,
-} from '@/components/ui/table';
-
-import {
-  Select,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from '@/components/ui/select';
-
-import { ChevronDown, PlusCircle, RefreshCcw, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+  TableSortLabel,
+  TextField,
+  Typography,
+} from '@mui/material';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlineOutlined';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
 import { camelToTitle } from '@/core/utils/helper.utils';
 import { TableMenubar } from './tablemenubar';
 import { EmptyDemo } from './emptycomp';
@@ -47,12 +43,12 @@ export default function DataTable({
   filters = [],
   exports = [],
   customs = [],
-  reset = () => { },
+  reset = () => {},
   create = {
     provision: false,
     permission: false,
     label: '',
-    action: () => { },
+    action: () => {},
   },
 
   fallback = {
@@ -73,25 +69,19 @@ export default function DataTable({
 }) {
   const localPageIndex = React.useState(0)[0];
 
-
-
   const [pageSize, setPageSize] = React.useState(10);
   const [sorting, setSorting] = React.useState([]);
+  const [columnsAnchorEl, setColumnsAnchorEl] = React.useState(null);
   const skipPaginationRef = React.useRef(false);
   const searchTimeoutRef = React.useRef(null);
 
   const isServer = manualPagination === true;
-
   const didMountRef = React.useRef(false);
 
-  const pageIndex = isServer
-    ? Math.max(0, (page ?? 1) - 1)
-    : localPageIndex;
+  const pageIndex = isServer ? Math.max(0, (page ?? 1) - 1) : localPageIndex;
 
   React.useEffect(() => {
     if (!isServer || !onPaginationChange) return;
-
-    console.log(didMountRef.current)
 
     if (!didMountRef.current) {
       didMountRef.current = true;
@@ -104,9 +94,7 @@ export default function DataTable({
     }
 
     const nextPage = pageIndex + 1;
-
     if (page === nextPage) return;
-
 
     onPaginationChange({
       page: pageIndex + 1,
@@ -114,26 +102,18 @@ export default function DataTable({
     });
   }, [pageIndex, pageSize]);
 
-
-
-
   const table = useReactTable({
     data,
     columns,
-
     state: {
       pagination: { pageIndex, pageSize },
       sorting,
     },
-
     manualPagination: isServer,
     manualSorting: true,
     pageCount: isServer ? pageCount : undefined,
-
-    onPaginationChange: () => { },
-
+    onPaginationChange: () => {},
     onSortingChange: setSorting,
-
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
   });
@@ -180,24 +160,38 @@ export default function DataTable({
     return config;
   }, [filters, exports, customs]);
 
-  return (
-    <div className="w-full">
+  const visibleColCount = Math.max(1, table.getVisibleLeafColumns().length);
 
+  return (
+    <Box sx={{ width: '100%' }}>
       {searchKey && (
-        <div
-          className="flex flex-col gap-3 py-4
-                md:flex-row md:flex-wrap md:items-center md:justify-between"
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          flexWrap="wrap"
+          alignItems={{ xs: 'stretch', md: 'center' }}
+          justifyContent="space-between"
+          spacing={1.5}
+          useFlexGap
+          sx={{ py: 2 }}
         >
-          <Input
+          <TextField
+            size="small"
             placeholder={`Search ${camelToTitle(searchKey)}...`}
+            sx={{ minWidth: { xs: '100%', md: 320 }, maxWidth: 420 }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              },
+            }}
             onChange={(e) => {
               const value = e.target.value;
-
               clearTimeout(searchTimeoutRef.current);
-
               searchTimeoutRef.current = setTimeout(() => {
                 skipPaginationRef.current = true;
-
                 onPaginationChange?.({
                   page: 1,
                   limit: pageSize,
@@ -206,121 +200,126 @@ export default function DataTable({
                 });
               }, 400);
             }}
-            className="max-w-sm w-150"
           />
 
-          {menubarConfig.length > 0 && (
-            <TableMenubar
-              config={menubarConfig}
-              reset={() => {
-                skipPaginationRef.current = true;
-                setSorting([]);
+          <Stack direction="row" flexWrap="wrap" alignItems="center" spacing={1} useFlexGap>
+            {menubarConfig.length > 0 && (
+              <TableMenubar
+                config={menubarConfig}
+                reset={() => {
+                  skipPaginationRef.current = true;
+                  setSorting([]);
+                  reset();
+                }}
+              />
+            )}
 
+            <Button
+              variant="outlined"
+              size="small"
+              endIcon={<KeyboardArrowDownIcon fontSize="small" />}
+              onClick={(e) => setColumnsAnchorEl(e.currentTarget)}
+            >
+              Columns
+            </Button>
+            <Menu
+              anchorEl={columnsAnchorEl}
+              open={Boolean(columnsAnchorEl)}
+              onClose={() => setColumnsAnchorEl(null)}
+            >
+              {table.getAllLeafColumns().map((column) => (
+                <MenuItem
+                  key={column.id}
+                  onClick={() => column.toggleVisibility(!column.getIsVisible())}
+                  dense
+                >
+                  <Checkbox checked={column.getIsVisible()} size="small" sx={{ p: 0.5, mr: 1 }} />
+                  <ListItemText primary={camelToTitle(column.id) || column.id} />
+                </MenuItem>
+              ))}
+            </Menu>
+
+            {create && create.provision && create.permission && (
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<AddCircleOutlineIcon fontSize="small" />}
+                onClick={create.action}
+              >
+                {create.label}
+              </Button>
+            )}
+
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={
+                loading ? <CircularProgress size={16} color="inherit" /> : <RefreshIcon fontSize="small" />
+              }
+              onClick={(e) => {
+                e.preventDefault();
                 reset();
               }}
-            />
-          )}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto">
-                Columns <ChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent align="end">
-              {table.getAllLeafColumns().map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(v) => {
-                    column.toggleVisibility(!!v);
-                  }}
-                >
-                  {camelToTitle(column.id) || column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {create && create.provision && create.permission && (
-            <Button className="flex items-center gap-2" onClick={create.action}>
-              <PlusCircle className="w-4 h-4" />
-              {create.label}
+              disabled={loading}
+            >
+              {loading ? 'Refreshing...' : 'Refresh'}
             </Button>
-          )}
-          <Button
-            className="flex items-center gap-2"
-            onClick={(e) => {
-              e.preventDefault();
-              reset()
-            }}
-            disabled={loading}
-          >
-            <RefreshCcw
-              className={`w-4 h-4 transition-transform ${loading ? 'animate-spin' : ''
-                }`}
-            />
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </Button>
-
-        </div>
+          </Stack>
+        </Stack>
       )}
+
       {loading ? (
         <GridSkeleton />
       ) : (
-        <div className="overflow-hidden rounded-md border">
-          <Table>
-            <TableHeader>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small">
+            <TableHead>
               {table.getHeaderGroups().map((hg) => (
                 <TableRow key={hg.id}>
                   {hg.headers.map((header) => {
-                    const canSort = !!onSortChange && header.column.columnDef.enableSorting !== false && !['actions', 'variants', 'menu'].includes(header.column.id);
+                    const canSort =
+                      !!onSortChange &&
+                      header.column.columnDef.enableSorting !== false &&
+                      !['actions', 'variants', 'menu'].includes(header.column.id);
+                    const sorted = header.column.getIsSorted();
 
                     return (
-                      <TableHead
+                      <TableCell
                         key={header.id}
-                        className={canSort ? 'cursor-pointer select-none hover:bg-muted/50 transition-colors' : ''}
-                        onClick={() => {
-                          if (!canSort) return;
-                          skipPaginationRef.current = true;
-
-                          const direction = header.column.getIsSorted() === 'asc' ? 'desc' : 'asc';
-
-                          setSorting([{ id: header.column.id, desc: direction === 'desc' }]);
-
-                          onSortChange({
-                            sortBy: header.column.id,
-                            order: direction,
-                            limit: pageSize,
-                            __replace: true,
-                          });
-                        }}
+                        sx={{ fontWeight: 600, whiteSpace: 'nowrap', bgcolor: 'action.hover' }}
                       >
-                        <div className="flex items-center gap-1">
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {canSort && (
-                            <span className="inline-block ml-1 text-muted-foreground">
-                              {header.column.getIsSorted() === 'asc' ? (
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              ) : header.column.getIsSorted() === 'desc' ? (
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              ) : (
-                                <ArrowUpDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 transition-opacity" />
-                              )}
-                            </span>
-                          )}
-                        </div>
-                      </TableHead>
+                        {canSort ? (
+                          <TableSortLabel
+                            active={Boolean(sorted)}
+                            direction={sorted === 'desc' ? 'desc' : 'asc'}
+                            onClick={() => {
+                              skipPaginationRef.current = true;
+                              const direction = sorted === 'asc' ? 'desc' : 'asc';
+                              setSorting([{ id: header.column.id, desc: direction === 'desc' }]);
+                              onSortChange({
+                                sortBy: header.column.id,
+                                order: direction,
+                                limit: pageSize,
+                                __replace: true,
+                              });
+                            }}
+                          >
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                          </TableSortLabel>
+                        ) : (
+                          flexRender(header.column.columnDef.header, header.getContext())
+                        )}
+                      </TableCell>
                     );
                   })}
                 </TableRow>
               ))}
-            </TableHeader>
+            </TableHead>
 
             <TableBody>
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id}>
+                  <TableRow key={row.id} hover>
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -330,95 +329,82 @@ export default function DataTable({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
-                    <div className="flex justify-center items-center">
-                      <EmptyDemo {...fallback} />
-                    </div>
+                  <TableCell colSpan={visibleColCount} align="center" sx={{ py: 4 }}>
+                    <EmptyDemo {...fallback} />
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </div>)}
+        </TableContainer>
+      )}
 
-      {}
-      {}
-      {}
-      {!loading && (<div className="flex items-center justify-between py-4">
-        {isServer ? (
-          <div className="text-sm text-muted-foreground">
-            Page {pageIndex + 1} of {pageCount} • Total {totalRows}
-          </div>
-        ) : (
-          <div className="text-sm text-muted-foreground">
-            Page {pageIndex + 1} • Showing {table.getRowModel().rows.length} rows
-          </div>
-        )}
+      {!loading && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={2}
+          sx={{ py: 2 }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            {isServer
+              ? `Page ${pageIndex + 1} of ${pageCount} • Total ${totalRows}`
+              : `Page ${pageIndex + 1} • Showing ${table.getRowModel().rows.length} rows`}
+          </Typography>
 
-        <div className="flex items-center gap-3">
-          {}
-          <Select
-            value={String(pageSize)}
-            onValueChange={(value) => {
-              const nextLimit = Number(value);
-
-
-              setPageSize(nextLimit);
-
-
-              onPaginationChange?.({
-                page: 1,
-                limit: nextLimit,
-                __replace: true,
-              });
-            }}
-          >
-
-            <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="Page size" />
-            </SelectTrigger>
-
-            <SelectContent>
+          <Stack direction="row" alignItems="center" spacing={1.5}>
+            <Select
+              size="small"
+              value={String(pageSize)}
+              onChange={(e) => {
+                const nextLimit = Number(e.target.value);
+                setPageSize(nextLimit);
+                onPaginationChange?.({
+                  page: 1,
+                  limit: nextLimit,
+                  __replace: true,
+                });
+              }}
+              sx={{ minWidth: 130 }}
+            >
               {[10, 20, 30, 50].map((size) => (
-                <SelectItem key={size} value={String(size)}>
+                <MenuItem key={size} value={String(size)}>
                   Show {size}
-                </SelectItem>
+                </MenuItem>
               ))}
-            </SelectContent>
-          </Select>
+            </Select>
 
-          {}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() =>
-              onPaginationChange?.({
-                page: page - 1,
-                limit: pageSize,
-              })
-            }
-          >
-            Previous
-          </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={page <= 1}
+              onClick={() =>
+                onPaginationChange?.({
+                  page: page - 1,
+                  limit: pageSize,
+                })
+              }
+            >
+              Previous
+            </Button>
 
-
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= pageCount}
-            onClick={() =>
-              onPaginationChange?.({
-                page: page + 1,
-                limit: pageSize,
-              })
-            }
-          >
-            Next
-          </Button>
-
-        </div>
-      </div>)}
-    </div>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={page >= pageCount}
+              onClick={() =>
+                onPaginationChange?.({
+                  page: page + 1,
+                  limit: pageSize,
+                })
+              }
+            >
+              Next
+            </Button>
+          </Stack>
+        </Stack>
+      )}
+    </Box>
   );
 }
