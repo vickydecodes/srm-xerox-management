@@ -1,64 +1,110 @@
-import * as React from "react"
-import * as TabsPrimitive from "@radix-ui/react-tabs"
+import * as React from 'react';
+import MuiTabs from '@mui/material/Tabs';
+import MuiTab from '@mui/material/Tab';
+import Box from '@mui/material/Box';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
+const TabsContext = React.createContext({
+  value: undefined,
+  onValueChange: () => {},
+});
 
 function Tabs({
   className,
+  value: controlledValue,
+  defaultValue,
+  onValueChange,
+  children,
   ...props
 }) {
+  const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue);
+  const isControlled = controlledValue !== undefined;
+  const value = isControlled ? controlledValue : uncontrolledValue;
+
+  const handleChange = React.useCallback(
+    (next) => {
+      if (!isControlled) setUncontrolledValue(next);
+      onValueChange?.(next);
+    },
+    [isControlled, onValueChange]
+  );
+
   return (
-    <TabsPrimitive.Root
-      data-slot="tabs"
-      className={cn("flex flex-col gap-2", className)}
-      {...props}
-    />
-  )
+    <TabsContext.Provider value={{ value, onValueChange: handleChange }}>
+      <Box
+        data-slot="tabs"
+        className={cn('flex flex-col gap-2', className)}
+        {...props}
+      >
+        {children}
+      </Box>
+    </TabsContext.Provider>
+  );
 }
 
-function TabsList({
-  className,
-  ...props
-}) {
+function TabsList({ className, children, ...props }) {
+  const { value, onValueChange } = React.useContext(TabsContext);
+
   return (
-    <TabsPrimitive.List
+    <MuiTabs
       data-slot="tabs-list"
+      value={value ?? false}
+      onChange={(_, nextVal) => onValueChange(nextVal)}
+      variant="scrollable"
+      scrollButtons={false}
       className={cn(
-        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
+        'bg-muted text-muted-foreground inline-flex h-10 w-fit items-center rounded-lg p-[3px]',
         className
       )}
       {...props}
-    />
-  )
+    >
+      {children}
+    </MuiTabs>
+  );
 }
 
-function TabsTrigger({
-  className,
-  ...props
-}) {
+function TabsTrigger({ className, value, disabled, children, ...props }) {
+  const ctx = React.useContext(TabsContext);
+  const isActive = ctx.value === value;
+
   return (
-    <TabsPrimitive.Trigger
+    <MuiTab
       data-slot="tabs-trigger"
+      data-state={isActive ? 'active' : 'inactive'}
+      aria-selected={isActive}
+      role="tab"
+      value={value}
+      disabled={disabled}
+      label={children}
+      onClick={() => ctx.onValueChange(value)}
       className={cn(
-        "data-[state=active]:bg-background dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-muted-foreground inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        'inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap',
         className
       )}
+      sx={{
+        flexDirection: 'row',
+        gap: 0.75,
+      }}
       {...props}
     />
-  )
+  );
 }
 
-function TabsContent({
-  className,
-  ...props
-}) {
+function TabsContent({ className, value, children, ...props }) {
+  const ctx = React.useContext(TabsContext);
+  if (ctx.value !== value) return null;
+
   return (
-    <TabsPrimitive.Content
+    <Box
+      role="tabpanel"
       data-slot="tabs-content"
-      className={cn("flex-1 outline-none", className)}
+      data-state="active"
+      className={cn('flex-1 outline-none', className)}
       {...props}
-    />
-  )
+    >
+      {children}
+    </Box>
+  );
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent }
+export { Tabs, TabsList, TabsTrigger, TabsContent };

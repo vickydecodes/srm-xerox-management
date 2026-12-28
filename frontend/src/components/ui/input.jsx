@@ -53,7 +53,6 @@ const Input = React.forwardRef(function Input(
       readOnly={readOnly}
       autoComplete={autoComplete}
       autoFocus={autoFocus}
-      inputRef={ref}
       className={cn(
         'h-9 w-full min-w-0 rounded-md text-base md:text-sm',
         className
@@ -61,6 +60,7 @@ const Input = React.forwardRef(function Input(
       slotProps={{
         ...slotProps,
         input: {
+          ref,
           id,
           name,
           min,

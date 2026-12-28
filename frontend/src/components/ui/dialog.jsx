@@ -1,86 +1,159 @@
 'use client';
 
 import * as React from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
+import MuiDialog from '@mui/material/Dialog';
+import MuiDialogTitle from '@mui/material/DialogTitle';
+import MuiIconButton from '@mui/material/IconButton';
+import Box from '@mui/material/Box';
 import { XIcon } from 'lucide-react';
-
 import { cn } from '@/lib/utils';
 
-function Dialog({ ...props }) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
-}
+const DialogContext = React.createContext({
+  open: false,
+  setOpen: () => {},
+});
 
-function DialogTrigger({ ...props }) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
-}
+function Dialog({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  children,
+}) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
-function DialogPortal({ ...props }) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
-}
+  const setOpen = React.useCallback(
+    (next) => {
+      if (!isControlled) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange]
+  );
 
-function DialogClose({ ...props }) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
-}
-
-function DialogOverlay({ className, ...props }) {
   return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
-      className={cn(
-        'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50',
-        className
-      )}
+    <DialogContext.Provider value={{ open, setOpen }}>
+      {children}
+    </DialogContext.Provider>
+  );
+}
+
+function DialogTrigger({ asChild = false, children, onClick, ...props }) {
+  const { setOpen } = React.useContext(DialogContext);
+  const handleClick = (e) => {
+    onClick?.(e);
+    setOpen(true);
+  };
+
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      onClick: (e) => {
+        children.props.onClick?.(e);
+        handleClick(e);
+      },
+    });
+  }
+
+  return (
+    <button type="button" data-slot="dialog-trigger" onClick={handleClick} {...props}>
+      {children}
+    </button>
+  );
+}
+
+function DialogPortal({ children }) {
+  return <>{children}</>;
+}
+
+function DialogOverlay() {
+  return null;
+}
+
+function DialogClose({ asChild = false, children, onClick, className, ...props }) {
+  const { setOpen } = React.useContext(DialogContext);
+  const handleClick = (e) => {
+    onClick?.(e);
+    setOpen(false);
+  };
+
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      onClick: (e) => {
+        children.props.onClick?.(e);
+        handleClick(e);
+      },
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      data-slot="dialog-close"
+      className={className}
+      onClick={handleClick}
       {...props}
-    />
+    >
+      {children}
+    </button>
   );
 }
 
-function DialogContent({ className, children, showCloseButton = true, ...props }) {
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}) {
+  const { open, setOpen } = React.useContext(DialogContext);
+
   return (
-    <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        data-slot="dialog-content"
-        className={cn(
-          `bg-background
-          fixed top-1/2 left-1/2 z-50
-          translate-x-[-50%] translate-y-[-50%]
-          w-fit max-w-[90vw]
-          h-fit max-h-[100vh]        
-          rounded-lg border shadow-lg
-          p-6
-          flex flex-col             
-          duration-200
-          data-[state=open]:animate-in
-          data-[state=closed]:animate-out
-          data-[state=closed]:fade-out-0
-          data-[state=open]:fade-in-0
-          data-[state=closed]:zoom-out-95
-          data-[state=open]:zoom-in-95`,
-          className
-        )}
-        {...props}
-      >
-        {}
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
-    </DialogPortal>
+    <MuiDialog
+      open={Boolean(open)}
+      onClose={() => setOpen(false)}
+      maxWidth={false}
+      data-slot="dialog"
+      slotProps={{
+        paper: {
+          'data-slot': 'dialog-content',
+          role: 'dialog',
+          className: cn(
+            'relative w-fit max-w-[92vw] max-h-[92vh] overflow-y-auto p-6 flex flex-col',
+            className
+          ),
+          sx: {
+            m: 2,
+          },
+          ...props,
+        },
+      }}
+    >
+      {children}
+      {showCloseButton && (
+        <MuiIconButton
+          data-slot="dialog-close"
+          aria-label="Close"
+          size="small"
+          onClick={() => setOpen(false)}
+          sx={{
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            opacity: 0.7,
+            '&:hover': { opacity: 1 },
+          }}
+        >
+          <XIcon className="size-4" />
+        </MuiIconButton>
+      )}
+    </MuiDialog>
   );
 }
-
 
 function DialogHeader({ className, ...props }) {
   return (
-    <div
+    <Box
       data-slot="dialog-header"
       className={cn('flex flex-col gap-2 text-center sm:text-left', className)}
       {...props}
@@ -90,9 +163,12 @@ function DialogHeader({ className, ...props }) {
 
 function DialogFooter({ className, ...props }) {
   return (
-    <div
+    <Box
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-5', className)}
+      className={cn(
+        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-5',
+        className
+      )}
       {...props}
     />
   );
@@ -100,9 +176,10 @@ function DialogFooter({ className, ...props }) {
 
 function DialogTitle({ className, ...props }) {
   return (
-    <DialogPrimitive.Title
+    <MuiDialogTitle
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      className={cn('text-lg leading-none font-semibold p-0', className)}
+      sx={{ p: 0 }}
       {...props}
     />
   );
@@ -110,9 +187,10 @@ function DialogTitle({ className, ...props }) {
 
 function DialogDescription({ className, ...props }) {
   return (
-    <DialogPrimitive.Description
+    <Box
+      component="p"
       data-slot="dialog-description"
-      className={cn('text-muted-foreground text-sm', className)}
+      className={cn('text-muted-foreground text-sm m-0', className)}
       {...props}
     />
   );
