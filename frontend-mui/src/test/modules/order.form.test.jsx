@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useForm } from 'react-hook-form';
-import { Form } from '@/components/ui/form';
+import { useForm, FormProvider } from 'react-hook-form';
 import OrderForm from '@/modules/order/order.form';
 
 vi.mock('@/core/contexts/auth.context', () => ({
@@ -28,7 +27,7 @@ function Wrapper({ defaultValues = {}, ...props }) {
     },
   });
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <OrderForm
         form={form}
         branches={[]}
@@ -61,7 +60,7 @@ function Wrapper({ defaultValues = {}, ...props }) {
         ])}
         {...props}
       />
-    </Form>
+    </FormProvider>
   );
 }
 
@@ -70,11 +69,11 @@ describe('OrderForm', () => {
     render(<Wrapper />);
 
     expect(screen.queryByText('Select Shop')).not.toBeInTheDocument();
-    expect(screen.getByText(/Type of Order/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Type of Order/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Event Name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Event Date/i)).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Event Date/i).length).toBeGreaterThan(0);
     expect(screen.getByLabelText(/Approved Referral Number/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Approved Date/i)).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Approved Date/i).length).toBeGreaterThan(0);
   });
 
   it('does not render separate proof documents upload section as uploads are inlined on added items', () => {
@@ -169,9 +168,9 @@ describe('OrderForm', () => {
         />
       );
 
-      expect(screen.getByText(/📎 Attach Approved Document/i)).toBeInTheDocument();
+      expect(screen.getByText(/Attach Approved Document/i)).toBeInTheDocument();
       expect(screen.getByText(/Mandatory/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /\+ Add another Flex Banner/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Add another Flex Banner/i })).toBeInTheDocument();
     } finally {
       window.ResizeObserver = originalResizeObserver;
     }
@@ -211,13 +210,13 @@ describe('OrderForm', () => {
         />
       );
 
-      const addAnotherBtn = screen.getByRole('button', { name: /\+ Add another Flex Banner/i });
+      const addAnotherBtn = screen.getByRole('button', { name: /Add another Flex Banner/i });
       await user.click(addAnotherBtn);
 
       const bannerHeadings = screen.getAllByText('Flex Banner');
       expect(bannerHeadings.length).toBe(2);
 
-      const attachmentLabels = screen.getAllByText(/📎 Attach Approved Document/i);
+      const attachmentLabels = screen.getAllByText(/Attach Approved Document/i);
       expect(attachmentLabels.length).toBe(2);
     } finally {
       window.ResizeObserver = originalResizeObserver;
@@ -264,7 +263,7 @@ describe('OrderForm', () => {
       expect(screen.getByText('Poster Printing')).toBeInTheDocument();
       expect(screen.getByText(/Dimensions & Sq.Ft/i)).toBeInTheDocument();
       expect(screen.getByText(/6 sq.ft/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /\+ Add another Poster Printing/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Add another Poster Printing/i })).toBeInTheDocument();
     } finally {
       window.ResizeObserver = originalResizeObserver;
     }
@@ -301,8 +300,8 @@ describe('OrderForm', () => {
         />
       );
 
-      // Click + Add another Poster Printing (different size/specs)
-      const addAnotherBtn = screen.getByRole('button', { name: /\+ Add another Poster Printing/i });
+      // Click Add another Poster Printing (different size/specs)
+      const addAnotherBtn = screen.getByRole('button', { name: /Add another Poster Printing/i });
       await user.click(addAnotherBtn);
 
       // Both instances must exist as separate line items
@@ -310,7 +309,7 @@ describe('OrderForm', () => {
       expect(posterItems.length).toBe(2);
 
       // Both must have independent attachment fields
-      const attachments = screen.getAllByText(/📎 Attach Approved Document/i);
+      const attachments = screen.getAllByText(/Attach Approved Document/i);
       expect(attachments.length).toBe(2);
     } finally {
       window.ResizeObserver = originalResizeObserver;
@@ -407,7 +406,7 @@ describe('OrderForm', () => {
       expect(screen.getByText('Vinyl Flex Banner')).toBeInTheDocument();
       expect(screen.getByText('Service')).toBeInTheDocument();
       expect(screen.getAllByText('Work Order').length).toBeGreaterThanOrEqual(2);
-      expect(screen.getByText(/📎 Attach Approved Document/i)).toBeInTheDocument();
+      expect(screen.getByText(/Attach Approved Document/i)).toBeInTheDocument();
     } finally {
       window.ResizeObserver = originalResizeObserver;
     }

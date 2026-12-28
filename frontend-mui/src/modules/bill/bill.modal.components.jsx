@@ -1,33 +1,40 @@
-import { Button } from "@/components/ui/button";
 import {
-  DialogClose,
+  Box,
+  Button,
+  Chip,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import {
-  Receipt,
-  CreditCard,
-  Building2,
-  GitBranch,
-  Calendar,
-  User,
-  FileText,
-} from "lucide-react";
+  Divider,
+  Grid,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
+import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
+import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 
-const statusVariant = {
-  UNPAID: 'outline',
-  PAID: 'default',
-  CANCELLED: 'destructive',
+const statusColorMap = {
+  UNPAID: 'warning',
+  PAID: 'primary',
+  CANCELLED: 'error',
 };
 
 const formatMoney = (val) => `₹${Number(val || 0).toFixed(2)}`;
 
-export const View = ({ bill } = {}) => {
+export const View = ({ bill, closeModal } = {}) => {
   const isCredit = bill?.paymentMethod === 'CREDIT';
   const branchName = typeof bill?.branch === 'object' ? bill.branch?.name : null;
   const branchCode = typeof bill?.branch === 'object' ? bill.branch?.code : null;
@@ -41,194 +48,258 @@ export const View = ({ bill } = {}) => {
     null;
 
   return (
-    <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
-      <DialogHeader className="space-y-2.5 pb-4 border-b">
-        <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-            <Receipt className="size-5 text-primary" />
-            <span>Bill {bill?.code || '-'}</span>
-          </DialogTitle>
-          <div className="flex items-center gap-2">
+    <>
+      <DialogTitle>
+        <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" spacing={1}>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <ReceiptLongOutlinedIcon color="primary" fontSize="small" />
+            <Typography variant="h6" fontWeight={700}>
+              Bill {bill?.code || '-'}
+            </Typography>
+          </Stack>
+          <Stack direction="row" spacing={1}>
             {bill?.paymentMethod && (
-              <Badge variant="secondary" className="font-mono uppercase">
-                {bill.paymentMethod}
-              </Badge>
+              <Chip
+                size="small"
+                label={bill.paymentMethod}
+                sx={{ fontFamily: 'monospace', textTransform: 'uppercase' }}
+              />
             )}
-            <Badge variant={statusVariant[bill?.status] || 'outline'}>
-              {bill?.status || 'UNKNOWN'}
-            </Badge>
-          </div>
-        </div>
-        <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-1">
-            <Calendar className="size-3.5" />
-            {bill?.createdAt ? new Date(bill.createdAt).toLocaleString() : '-'}
-          </span>
+            <Chip
+              size="small"
+              label={bill?.status || 'UNKNOWN'}
+              color={statusColorMap[bill?.status] || 'default'}
+              variant={bill?.status === 'PAID' ? 'filled' : 'outlined'}
+            />
+          </Stack>
+        </Stack>
+
+        <Stack direction="row" flexWrap="wrap" spacing={2} useFlexGap sx={{ mt: 1 }}>
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} color="action" />
+            <Typography variant="caption" color="text.secondary">
+              {bill?.createdAt ? new Date(bill.createdAt).toLocaleString() : '-'}
+            </Typography>
+          </Stack>
           {createdByName && (
-            <span className="inline-flex items-center gap-1">
-              <User className="size-3.5" />
-              Billed by {createdByName}
-            </span>
+            <Stack direction="row" alignItems="center" spacing={0.5}>
+              <PersonOutlineOutlinedIcon sx={{ fontSize: 14 }} color="action" />
+              <Typography variant="caption" color="text.secondary">
+                Billed by {createdByName}
+              </Typography>
+            </Stack>
           )}
           {linkedOrderCode && (
-            <span className="inline-flex items-center gap-1 font-mono text-primary">
-              <FileText className="size-3.5" />
-              Order: {linkedOrderCode}
-            </span>
+            <Stack direction="row" alignItems="center" spacing={0.5}>
+              <DescriptionOutlinedIcon sx={{ fontSize: 14 }} color="primary" />
+              <Typography variant="caption" color="primary.main" sx={{ fontFamily: 'monospace' }}>
+                Order: {linkedOrderCode}
+              </Typography>
+            </Stack>
           )}
-        </DialogDescription>
-      </DialogHeader>
+        </Stack>
+      </DialogTitle>
 
-      {/* Payment Details */}
-      <div className="grid grid-cols-2 gap-4 rounded-lg border bg-muted/30 p-4 text-sm">
-        <div>
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <CreditCard className="size-3.5" /> Payment Type
-          </p>
-          <p className="font-semibold mt-0.5">{bill?.paymentMethod || '-'}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Payment Status</p>
-          <div className="mt-0.5">
-            <Badge variant={statusVariant[bill?.status] || 'outline'}>
-              {bill?.status || '-'}
-            </Badge>
-          </div>
-        </div>
-      </div>
+      <DialogContent dividers>
+        <Stack spacing={2.5}>
+          <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 6 }}>
+                <Stack direction="row" alignItems="center" spacing={0.5}>
+                  <CreditCardOutlinedIcon sx={{ fontSize: 14 }} color="action" />
+                  <Typography variant="caption" color="text.secondary">
+                    Payment Type
+                  </Typography>
+                </Stack>
+                <Typography variant="body2" fontWeight={600} sx={{ mt: 0.5 }}>
+                  {bill?.paymentMethod || '-'}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 6 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Payment Status
+                </Typography>
+                <Box sx={{ mt: 0.5 }}>
+                  <Chip
+                    size="small"
+                    label={bill?.status || '-'}
+                    color={statusColorMap[bill?.status] || 'default'}
+                    variant={bill?.status === 'PAID' ? 'filled' : 'outlined'}
+                  />
+                </Box>
+              </Grid>
+            </Grid>
+          </Paper>
 
-      {(isCredit || branchName || deptName) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
-          <div>
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              <GitBranch className="size-3.5 text-primary" /> Branch
-            </p>
-            <p className="font-medium mt-0.5">
-              {branchName || 'N/A'}
-              {branchCode && (
-                <span className="ml-1.5 text-xs text-muted-foreground font-mono">
-                  ({branchCode})
-                </span>
-              )}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              <Building2 className="size-3.5 text-primary" /> Department
-            </p>
-            <p className="font-medium mt-0.5">
-              {deptName || 'N/A'}
-              {deptCode && (
-                <span className="ml-1.5 text-xs text-muted-foreground font-mono">
-                  ({deptCode})
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
+          {(isCredit || branchName || deptName) && (
+            <Paper variant="outlined" sx={{ p: 2, borderColor: 'primary.light' }}>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <AccountTreeOutlinedIcon sx={{ fontSize: 14 }} color="primary" />
+                    <Typography variant="caption" color="text.secondary">
+                      Branch
+                    </Typography>
+                  </Stack>
+                  <Typography variant="body2" fontWeight={500} sx={{ mt: 0.5 }}>
+                    {branchName || 'N/A'}
+                    {branchCode && (
+                      <Box
+                        component="span"
+                        sx={{ ml: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}
+                      >
+                        ({branchCode})
+                      </Box>
+                    )}
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <ApartmentOutlinedIcon sx={{ fontSize: 14 }} color="primary" />
+                    <Typography variant="caption" color="text.secondary">
+                      Department
+                    </Typography>
+                  </Stack>
+                  <Typography variant="body2" fontWeight={500} sx={{ mt: 0.5 }}>
+                    {deptName || 'N/A'}
+                    {deptCode && (
+                      <Box
+                        component="span"
+                        sx={{ ml: 0.75, fontSize: '0.75rem', fontFamily: 'monospace', color: 'text.secondary' }}
+                      >
+                        ({deptCode})
+                      </Box>
+                    )}
+                  </Typography>
+                </Grid>
+              </Grid>
+            </Paper>
+          )}
 
-      {bill?.remarks && (
-        <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs">
-          <span className="font-semibold text-muted-foreground">Remarks: </span>
-          <span>{bill.remarks}</span>
-        </div>
-      )}
+          {bill?.remarks && (
+            <Paper variant="outlined" sx={{ px: 2, py: 1, bgcolor: 'action.hover' }}>
+              <Typography variant="caption">
+                <Box component="span" fontWeight={600} color="text.secondary">
+                  Remarks:{' '}
+                </Box>
+                {bill.remarks}
+              </Typography>
+            </Paper>
+          )}
 
-      {/* Line Items Table */}
-      <div className="rounded-lg border overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-xs text-muted-foreground">
-            <tr>
-              <th className="text-left font-medium px-4 py-3">Item</th>
-              <th className="text-right font-medium px-4 py-3">Qty</th>
-              <th className="text-right font-medium px-4 py-3">Rate</th>
-              <th className="text-right font-medium px-4 py-3">Total</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {bill?.items?.length > 0 ? (
-              bill.items.map((item, i) => (
-                <tr key={item._id || item.id || i} className="hover:bg-muted/20">
-                  <td className="px-4 py-3 font-medium">{item.name}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{item.quantity}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">
-                    {formatMoney(item.price)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium">
-                    {formatMoney(item.total)}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground text-xs">
-                  No items found in this bill.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell>Item</TableCell>
+                  <TableCell align="right">Qty</TableCell>
+                  <TableCell align="right">Rate</TableCell>
+                  <TableCell align="right">Total</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {bill?.items?.length > 0 ? (
+                  bill.items.map((item, i) => (
+                    <TableRow key={item._id || item.id || i} hover>
+                      <TableCell sx={{ fontWeight: 500 }}>{item.name}</TableCell>
+                      <TableCell align="right" sx={{ color: 'text.secondary' }}>
+                        {item.quantity}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: 'text.secondary' }}>
+                        {formatMoney(item.price)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 500 }}>
+                        {formatMoney(item.total)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                      No items found in this bill.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
 
-      {/* Totals Summary */}
-      <div className="flex justify-end pt-1">
-        <div className="w-full sm:w-72 rounded-lg border bg-muted/20 p-4 space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
-            <span>{formatMoney(bill?.subtotal)}</span>
-          </div>
-          <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-            <span>Discount</span>
-            <span>- {formatMoney(bill?.discount)}</span>
-          </div>
-          <div className="flex justify-between text-amber-600 dark:text-amber-400">
-            <span>Tax</span>
-            <span>+ {formatMoney(bill?.tax)}</span>
-          </div>
-          <Separator className="my-1" />
-          <div className="flex justify-between items-baseline font-bold text-base">
-            <span>Total</span>
-            <span className="text-primary">{formatMoney(bill?.total)}</span>
-          </div>
-        </div>
-      </div>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Paper variant="outlined" sx={{ width: { xs: '100%', sm: 288 }, p: 2 }}>
+              <Stack spacing={1}>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="text.secondary">
+                    Subtotal
+                  </Typography>
+                  <Typography variant="body2">{formatMoney(bill?.subtotal)}</Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="success.main">
+                    Discount
+                  </Typography>
+                  <Typography variant="body2" color="success.main">
+                    - {formatMoney(bill?.discount)}
+                  </Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="warning.main">
+                    Tax
+                  </Typography>
+                  <Typography variant="body2" color="warning.main">
+                    + {formatMoney(bill?.tax)}
+                  </Typography>
+                </Stack>
+                <Divider />
+                <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                  <Typography variant="subtitle1" fontWeight={700}>
+                    Total
+                  </Typography>
+                  <Typography variant="subtitle1" fontWeight={700} color="primary.main">
+                    {formatMoney(bill?.total)}
+                  </Typography>
+                </Stack>
+              </Stack>
+            </Paper>
+          </Box>
+        </Stack>
+      </DialogContent>
 
-      <DialogFooter className="pt-2">
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Close
+        </Button>
+      </DialogActions>
+    </>
   );
 };
-
-
-
+View.isMui = true;
+View.maxWidth = 'md';
 
 export const Erase = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> This operation is Permenent Delete. All the data related to this branch
-        will be lost.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> This operation is Permenent Delete. All the data related to this
+        bill will be lost.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="error"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="success"
       >
         Delete Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Erase.isMui = true;
+Erase.maxWidth = 'xs';

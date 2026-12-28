@@ -1,78 +1,84 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  DialogClose,
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Form,
   FormControl,
-  FormField,
-  FormItem,
+  FormControlLabel,
+  FormHelperText,
   FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/core/contexts/auth.context";
-import { approvalSchema } from "./event-order.schema";
+  Grid,
+  Link,
+  Paper,
+  Radio,
+  RadioGroup,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useAuth } from '@/core/contexts/auth.context';
+import { approvalSchema } from './event-order.schema';
 import { notify as toast } from '@/core/contexts/toast.context';
-import formatdate from "@/core/utils/formatdate.util";
+import formatdate from '@/core/utils/formatdate.util';
 
-const statusStyles = {
-  draft: "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400",
-  pending: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400",
-  in_progress: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-blue-400",
-  ready_for_pickup: "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-400",
-  delivered: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-400",
-  completed: "border-green-200 bg-green-50 text-green-800 dark:border-green-900/50 dark:bg-green-950/20 dark:text-green-400",
-  rejected: "border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400",
+const statusColorMap = {
+  draft: 'default',
+  pending: 'warning',
+  in_progress: 'info',
+  ready_for_pickup: 'secondary',
+  delivered: 'success',
+  completed: 'success',
+  rejected: 'error',
 };
 
 export const View = ({ order, exported, closeModal } = {}) => {
   const { user } = useAuth();
   const { eventOrders } = exported || {};
-  const isSuperAdmin = user?.role === "super_admin";
-  const isBranchAdmin = user?.role === "branch_admin";
-  const isDeptAdmin = user?.role === "department_admin";
-  const isShopOrStaff = user?.role === "shop_admin" || user?.role === "staff";
+  const isSuperAdmin = user?.role === 'super_admin';
+  const isBranchAdmin = user?.role === 'branch_admin';
+  const isDeptAdmin = user?.role === 'department_admin';
+  const isShopOrStaff = user?.role === 'shop_admin' || user?.role === 'staff';
 
-  const branchStatus = order?.branchAdminApproval?.status || "pending";
-  const superAdminStatus = order?.superAdminApproval?.status || "pending";
+  const branchStatus = order?.branchAdminApproval?.status || 'pending';
+  const superAdminStatus = order?.superAdminApproval?.status || 'pending';
 
-  const canSubmit = order?.status === "draft" && (isSuperAdmin || isDeptAdmin);
+  const canSubmit = order?.status === 'draft' && (isSuperAdmin || isDeptAdmin);
   const canBranchApprove =
-    order?.status !== "draft" &&
-    order?.status !== "completed" &&
-    branchStatus !== "approved" &&
+    order?.status !== 'draft' &&
+    order?.status !== 'completed' &&
+    branchStatus !== 'approved' &&
     (isSuperAdmin || isBranchAdmin);
 
   const canSuperAdminApprove =
-    order?.status !== "draft" &&
-    order?.status !== "completed" &&
-    branchStatus === "approved" &&
+    order?.status !== 'draft' &&
+    order?.status !== 'completed' &&
+    branchStatus === 'approved' &&
     isSuperAdmin;
 
   const canDeliver =
-    order?.status === "ready_for_pickup" && (isSuperAdmin || isShopOrStaff);
+    order?.status === 'ready_for_pickup' && (isSuperAdmin || isShopOrStaff);
 
   const canProcess =
-    order?.status === "pending" &&
-    superAdminStatus === "approved" &&
+    order?.status === 'pending' &&
+    superAdminStatus === 'approved' &&
     (isSuperAdmin || isShopOrStaff);
 
   const canConvertToBill =
-    (order?.status === "in_progress" || order?.status === "approved" || order?.status === "pending") &&
+    (order?.status === 'in_progress' ||
+      order?.status === 'approved' ||
+      order?.status === 'pending') &&
     (isSuperAdmin || isShopOrStaff);
 
   const totalCost = (order?.items || []).reduce(
@@ -81,206 +87,272 @@ export const View = ({ order, exported, closeModal } = {}) => {
   );
 
   return (
-    <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2">
-              Event Order: {order?.code || "Draft"}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+    <>
+      <DialogTitle>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
+          <Box>
+            <Typography variant="h6" fontWeight={700}>
+              Event Order: {order?.code || 'Draft'}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               Created on {formatdate(order?.createdAt)}
-            </DialogDescription>
-          </div>
-          <Badge variant="outline" className={statusStyles[order?.status] || ""}>
-            {order?.status ? order.status.replace(/_/g, " ").toUpperCase() : "DRAFT"}
-          </Badge>
-        </div>
-      </DialogHeader>
+            </Typography>
+          </Box>
+          <Chip
+            size="small"
+            variant="outlined"
+            color={statusColorMap[order?.status] || 'default'}
+            label={order?.status ? order.status.replace(/_/g, ' ').toUpperCase() : 'DRAFT'}
+          />
+        </Stack>
+      </DialogTitle>
 
-      <div className="space-y-5 text-sm">
-        <div className="rounded-lg border p-4 bg-muted/20 space-y-3">
-          <h4 className="font-semibold text-primary">Order Form Details</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-muted-foreground block">Email</span>
-              <span className="font-medium text-foreground">{order?.attachmentEmail || "-"}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground block">Branch</span>
-              <span className="font-medium text-foreground">{order?.branch?.name || "-"}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground block">Department</span>
-              <span className="font-medium text-foreground">{order?.department?.name || "-"}</span>
-            </div>
-          </div>
-        </div>
+      <DialogContent dividers>
+        <Stack spacing={2.5}>
+          <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
+            <Typography variant="subtitle2" color="primary.main" fontWeight={600} sx={{ mb: 1.5 }}>
+              Order Form Details
+            </Typography>
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Email
+                </Typography>
+                <Typography variant="caption" fontWeight={500}>
+                  {order?.attachmentEmail || '-'}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Branch
+                </Typography>
+                <Typography variant="caption" fontWeight={500}>
+                  {order?.branch?.name || '-'}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 12, md: 4 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Department
+                </Typography>
+                <Typography variant="caption" fontWeight={500}>
+                  {order?.department?.name || '-'}
+                </Typography>
+              </Grid>
+            </Grid>
+          </Paper>
 
-        {/* Event Details Card */}
-        <div className="rounded-lg border p-4 bg-muted/20 space-y-3">
-          <h4 className="font-semibold text-primary">Event Information</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-muted-foreground block">Event Title</span>
-              <span className="font-medium text-foreground text-sm">{order?.eventName || "-"}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground block">Event Date</span>
-              <span className="font-medium text-foreground">
-                {order?.eventDate || order?.eventStartDate
-                  ? formatdate(order?.eventDate || order?.eventStartDate)
-                  : "-"}
-              </span>
-            </div>
-            {Array.isArray(order?.eventVenues) && order.eventVenues.length > 0 && (
-              <div>
-                <span className="text-muted-foreground block">Venues</span>
-                <span className="font-medium text-foreground">
-                  {order.eventVenues.join(", ")}
-                </span>
-              </div>
-            )}
-            <div>
-              <span className="text-muted-foreground block">Approval Ref & Date</span>
-              <span className="font-medium text-foreground">
-                {order?.approvedReferralNumber || "-"} ({order?.approvedDate ? formatdate(order.approvedDate) : "-"})
-              </span>
-            </div>
-          </div>
-        </div>
+          <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
+            <Typography variant="subtitle2" color="primary.main" fontWeight={600} sx={{ mb: 1.5 }}>
+              Event Information
+            </Typography>
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Event Title
+                </Typography>
+                <Typography variant="body2" fontWeight={500}>
+                  {order?.eventName || '-'}
+                </Typography>
+              </Grid>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Event Date
+                </Typography>
+                <Typography variant="caption" fontWeight={500}>
+                  {order?.eventDate || order?.eventStartDate
+                    ? formatdate(order?.eventDate || order?.eventStartDate)
+                    : '-'}
+                </Typography>
+              </Grid>
+              {Array.isArray(order?.eventVenues) && order.eventVenues.length > 0 && (
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    Venues
+                  </Typography>
+                  <Typography variant="caption" fontWeight={500}>
+                    {order.eventVenues.join(', ')}
+                  </Typography>
+                </Grid>
+              )}
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Approval Ref &amp; Date
+                </Typography>
+                <Typography variant="caption" fontWeight={500}>
+                  {order?.approvedReferralNumber || '-'} (
+                  {order?.approvedDate ? formatdate(order.approvedDate) : '-'})
+                </Typography>
+              </Grid>
+            </Grid>
+          </Paper>
 
-        {/* Ordered Service Items */}
-        <div className="rounded-lg border p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="font-semibold text-primary">Requested Services & Items</h4>
-            <span className="text-xs font-semibold text-foreground">
-              Total: ₹{totalCost.toFixed(2)}
-            </span>
-          </div>
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+              <Typography variant="subtitle2" color="primary.main" fontWeight={600}>
+                Requested Services &amp; Items
+              </Typography>
+              <Typography variant="caption" fontWeight={700}>
+                Total: ₹{totalCost.toFixed(2)}
+              </Typography>
+            </Stack>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="border-b bg-muted/40 text-muted-foreground">
-                <tr>
-                  <th className="p-2 text-left">Item Name</th>
-                  <th className="p-2 text-left">Specification / Size</th>
-                  <th className="p-2 text-center">Qty</th>
-                  <th className="p-2 text-right">Price</th>
-                  <th className="p-2 text-right">Total</th>
-                  <th className="p-2 text-center">Attachment</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {(order?.items || []).map((item, idx) => (
-                  <tr key={idx}>
-                    <td className="p-2 font-medium">{item.name}</td>
-                    <td className="p-2 text-muted-foreground">
-                      {item.customWidth && item.customHeight
-                        ? `${item.customHeight}×${item.customWidth} ${item.customUnit || "ft"}`
-                        : item.customSize || item.size || "Standard"}
-                    </td>
-                    <td className="p-2 text-center">{item.quantity}</td>
-                    <td className="p-2 text-right">₹{Number(item.price || 0).toFixed(2)}</td>
-                    <td className="p-2 text-right font-medium">
-                      ₹{(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)}
-                    </td>
-                    <td className="p-2 text-center">
-                      {item.attachment ? (
-                        <a
-                          href={item.attachment.fileData || item.attachment.proof}
-                          download={item.attachment.filename || "attachment"}
-                          className="text-primary underline text-[11px]"
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow sx={{ bgcolor: 'action.hover' }}>
+                    <TableCell>Item Name</TableCell>
+                    <TableCell>Specification / Size</TableCell>
+                    <TableCell align="center">Qty</TableCell>
+                    <TableCell align="right">Price</TableCell>
+                    <TableCell align="right">Total</TableCell>
+                    <TableCell align="center">Attachment</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {(order?.items || []).map((item, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell sx={{ fontWeight: 500 }}>{item.name}</TableCell>
+                      <TableCell sx={{ color: 'text.secondary' }}>
+                        {item.customWidth && item.customHeight
+                          ? `${item.customHeight}×${item.customWidth} ${item.customUnit || 'ft'}`
+                          : item.customSize || item.size || 'Standard'}
+                      </TableCell>
+                      <TableCell align="center">{item.quantity}</TableCell>
+                      <TableCell align="right">₹{Number(item.price || 0).toFixed(2)}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 500 }}>
+                        ₹{(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)}
+                      </TableCell>
+                      <TableCell align="center">
+                        {item.attachment ? (
+                          <Link
+                            href={item.attachment.fileData || item.attachment.proof}
+                            download={item.attachment.filename || 'attachment'}
+                            target="_blank"
+                            rel="noreferrer"
+                            variant="caption"
+                          >
+                            {item.attachment.filename || 'View File'}
+                          </Link>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            -
+                          </Typography>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="subtitle2" color="primary.main" fontWeight={600} sx={{ mb: 1.5 }}>
+              Funding Allocation
+            </Typography>
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Paper variant="outlined" sx={{ p: 1.5 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    Management Amount
+                  </Typography>
+                  <Typography variant="body2" fontWeight={700}>
+                    ₹{Number(order?.managementAmount || 0).toFixed(2)}
+                  </Typography>
+                </Paper>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Paper variant="outlined" sx={{ p: 1.5 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    Self Support
+                  </Typography>
+                  <Typography variant="body2" fontWeight={700}>
+                    ₹
+                    {(order?.self_supports || [])
+                      .reduce((s, x) => s + Number(x?.amount || 0), 0)
+                      .toFixed(2)}
+                  </Typography>
+                </Paper>
+              </Grid>
+            </Grid>
+          </Paper>
+
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="subtitle2" color="primary.main" fontWeight={600} sx={{ mb: 1.5 }}>
+              Approval Proof Documents
+            </Typography>
+            {!order?.proofs || order.proofs.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                No proof documents attached.
+              </Typography>
+            ) : (
+              <Grid container spacing={1}>
+                {order.proofs.map((proof, idx) => (
+                  <Grid key={idx} size={{ xs: 12, sm: 6 }}>
+                    <Paper variant="outlined" sx={{ p: 1.25 }}>
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                        <Typography variant="caption" fontWeight={500} noWrap>
+                          {proof.filename || `Proof #${idx + 1}`}
+                        </Typography>
+                        <Link
+                          href={proof.proof}
+                          download={proof.filename || 'proof'}
                           target="_blank"
                           rel="noreferrer"
+                          variant="caption"
+                          sx={{ flexShrink: 0 }}
                         >
-                          {item.attachment.filename || "View File"}
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </td>
-                  </tr>
+                          Download
+                        </Link>
+                      </Stack>
+                    </Paper>
+                  </Grid>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </Grid>
+            )}
+          </Paper>
 
-        {/* Funding Breakdown */}
-        <div className="rounded-lg border p-4 bg-muted/10 space-y-2">
-          <h4 className="font-semibold text-primary">Funding Allocation</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-2.5 rounded bg-background border">
-              <span className="text-muted-foreground block">Management Amount</span>
-              <span className="font-bold text-sm">₹{Number(order?.managementAmount || 0).toFixed(2)}</span>
-            </div>
-            <div className="p-2.5 rounded bg-background border">
-              <span className="text-muted-foreground block">Self Support</span>
-              <span className="font-bold text-sm">
-                ₹{((order?.self_supports || []).reduce((s, x) => s + Number(x?.amount || 0), 0)).toFixed(2)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Proof Documents */}
-        <div className="rounded-lg border p-4 space-y-3">
-          <h4 className="font-semibold text-primary">Approval Proof Documents</h4>
-          {(!order?.proofs || order.proofs.length === 0) ? (
-            <p className="text-xs text-muted-foreground">No proof documents attached.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {order.proofs.map((proof, idx) => (
-                <div key={idx} className="flex items-center justify-between p-2 rounded border bg-background text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="truncate font-medium">{proof.filename || `Proof #${idx + 1}`}</span>
-                  </div>
-                  <a
-                    href={proof.proof}
-                    download={proof.filename || "proof"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline text-xs ml-2 shrink-0"
-                  >
-                    Download
-                  </a>
-                </div>
-              ))}
-            </div>
+          {order?.approvalHistory && order.approvalHistory.length > 0 && (
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="subtitle2" color="primary.main" fontWeight={600} sx={{ mb: 1 }}>
+                Approval History
+              </Typography>
+              <Stack spacing={1}>
+                {order.approvalHistory.map((h, i) => (
+                  <Paper key={i} variant="outlined" sx={{ p: 1.25, bgcolor: 'action.hover' }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="caption">
+                        <Box component="span" fontWeight={600} sx={{ textTransform: 'capitalize' }}>
+                          {h.status}:{' '}
+                        </Box>
+                        <Box component="span" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                          &quot;{h.remarks || 'No remarks'}&quot;
+                        </Box>
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {formatdate(h.date)}
+                      </Typography>
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            </Paper>
           )}
-        </div>
+        </Stack>
+      </DialogContent>
 
-        {/* Approval Tracking History */}
-        {order?.approvalHistory && order.approvalHistory.length > 0 && (
-          <div className="rounded-lg border p-4 space-y-2">
-            <h4 className="font-semibold text-primary">Approval History</h4>
-            <div className="space-y-2 text-xs">
-              {order.approvalHistory.map((h, i) => (
-                <div key={i} className="flex items-center justify-between p-2 rounded bg-muted/30 border">
-                  <div>
-                    <span className="font-medium capitalize">{h.status}: </span>
-                    <span className="text-muted-foreground italic">"{h.remarks || "No remarks"}"</span>
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">{formatdate(h.date)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <DialogFooter className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t">
-        <DialogClose asChild>
-          <Button variant="outline" size="sm">Close</Button>
-        </DialogClose>
-        <div className="flex flex-wrap gap-2">
+      <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1, justifyContent: 'space-between' }}>
+        <Button variant="outlined" size="small" onClick={closeModal}>
+          Close
+        </Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap">
           {canSubmit && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={async () => {
                 await eventOrders?.submit(order._id);
-                if (closeModal) closeModal();
+                closeModal?.();
               }}
             >
               Submit for Approval
@@ -288,10 +360,11 @@ export const View = ({ order, exported, closeModal } = {}) => {
           )}
           {canBranchApprove && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={() => {
-                if (closeModal) closeModal();
-                eventOrders?.openApprovalDialog(order, "branch");
+                closeModal?.();
+                eventOrders?.openApprovalDialog(order, 'branch');
               }}
             >
               Branch Admin Approval
@@ -299,10 +372,11 @@ export const View = ({ order, exported, closeModal } = {}) => {
           )}
           {canSuperAdminApprove && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={() => {
-                if (closeModal) closeModal();
-                eventOrders?.openApprovalDialog(order, "super_admin");
+                closeModal?.();
+                eventOrders?.openApprovalDialog(order, 'super_admin');
               }}
             >
               Super Admin Approval
@@ -310,10 +384,11 @@ export const View = ({ order, exported, closeModal } = {}) => {
           )}
           {canProcess && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={async () => {
                 await eventOrders?.inProgress(order._id);
-                if (closeModal) closeModal();
+                closeModal?.();
               }}
             >
               Start Processing
@@ -321,10 +396,11 @@ export const View = ({ order, exported, closeModal } = {}) => {
           )}
           {canConvertToBill && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={() => {
                 eventOrders?.convertToBill(order);
-                if (closeModal) closeModal();
+                closeModal?.();
               }}
             >
               Convert to Bill
@@ -332,238 +408,298 @@ export const View = ({ order, exported, closeModal } = {}) => {
           )}
           {canDeliver && (
             <Button
-              size="sm"
+              variant="contained"
+              size="small"
               onClick={async () => {
                 await eventOrders?.deliver(order._id);
-                if (closeModal) closeModal();
+                closeModal?.();
               }}
             >
               Mark Delivered
             </Button>
           )}
-        </div>
-      </DialogFooter>
-    </DialogContent>
+        </Stack>
+      </DialogActions>
+    </>
   );
 };
+View.isMui = true;
+View.maxWidth = 'md';
 
 export const BranchAdminApproval = ({ id, order, submitFn, closeModal } = {}) => {
   const form = useForm({
     resolver: zodResolver(approvalSchema),
-    defaultValues: { status: "approved", remarks: "" },
+    defaultValues: { status: 'approved', remarks: '' },
   });
 
   const onSubmit = async (data) => {
     try {
       await submitFn(id, data);
       toast.success(`Event Order branch approval: ${data.status}`);
-      if (closeModal) closeModal();
+      closeModal?.();
     } catch {}
   };
 
   return (
-    <DialogContent className="max-w-md">
-      <DialogHeader>
-        <DialogTitle>Branch Admin Approval</DialogTitle>
-        <DialogDescription>
-          Approve or reject Event Order {order?.code || ""}.
-        </DialogDescription>
-      </DialogHeader>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormField
-            control={form.control}
-            name="status"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Decision</FormLabel>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" value="approved" checked={field.value === "approved"} onChange={() => field.onChange("approved")} />
-                    <span className="text-sm font-medium text-emerald-600">Approve</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" value="rejected" checked={field.value === "rejected"} onChange={() => field.onChange("rejected")} />
-                    <span className="text-sm font-medium text-red-600">Reject</span>
-                  </label>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+    <>
+      <DialogTitle>
+        Branch Admin Approval
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Approve or reject Event Order {order?.code || ''}.
+        </Typography>
+      </DialogTitle>
 
-          <FormField
-            control={form.control}
-            name="remarks"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Remarks (Optional)</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Enter any review remarks..." {...field} />
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Controller
+              control={form.control}
+              name="status"
+              render={({ field, fieldState }) => (
+                <FormControl error={Boolean(fieldState.error)}>
+                  <FormLabel>Decision</FormLabel>
+                  <RadioGroup row value={field.value} onChange={(_, val) => field.onChange(val)}>
+                    <FormControlLabel
+                      value="approved"
+                      control={<Radio size="small" color="success" />}
+                      label={<Typography color="success.main" fontWeight={500}>Approve</Typography>}
+                    />
+                    <FormControlLabel
+                      value="rejected"
+                      control={<Radio size="small" color="error" />}
+                      label={<Typography color="error.main" fontWeight={500}>Reject</Typography>}
+                    />
+                  </RadioGroup>
+                  {fieldState.error?.message && (
+                    <FormHelperText>{fieldState.error.message}</FormHelperText>
+                  )}
                 </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+              )}
+            />
 
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
-            <Button type="submit">Submit Decision</Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+            <Controller
+              control={form.control}
+              name="remarks"
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  multiline
+                  minRows={3}
+                  label="Remarks (Optional)"
+                  placeholder="Enter any review remarks..."
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button type="button" variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained">
+            Submit Decision
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+BranchAdminApproval.isMui = true;
+BranchAdminApproval.maxWidth = 'xs';
 
 export const SuperAdminApproval = ({ id, order, submitFn, closeModal } = {}) => {
   const form = useForm({
     resolver: zodResolver(approvalSchema),
-    defaultValues: { status: "approved", remarks: "", verifyProofs: true },
+    defaultValues: { status: 'approved', remarks: '', verifyProofs: true },
   });
 
   const onSubmit = async (data) => {
     try {
       await submitFn(id, data);
       toast.success(`Event Order super admin approval: ${data.status}`);
-      if (closeModal) closeModal();
+      closeModal?.();
     } catch {}
   };
 
   return (
-    <DialogContent className="max-w-md">
-      <DialogHeader>
-        <DialogTitle>Super Admin Approval</DialogTitle>
-        <DialogDescription>
-          Final approval for Event Order {order?.code || ""}.
-        </DialogDescription>
-      </DialogHeader>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormField
-            control={form.control}
-            name="status"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Decision</FormLabel>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" value="approved" checked={field.value === "approved"} onChange={() => field.onChange("approved")} />
-                    <span className="text-sm font-medium text-emerald-600">Approve</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" value="rejected" checked={field.value === "rejected"} onChange={() => field.onChange("rejected")} />
-                    <span className="text-sm font-medium text-red-600">Reject</span>
-                  </label>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+    <>
+      <DialogTitle>
+        Super Admin Approval
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Final approval for Event Order {order?.code || ''}.
+        </Typography>
+      </DialogTitle>
 
-          <FormField
-            control={form.control}
-            name="verifyProofs"
-            render={({ field }) => (
-              <FormItem className="flex items-center space-x-2 space-y-0">
-                <FormControl>
-                  <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Controller
+              control={form.control}
+              name="status"
+              render={({ field, fieldState }) => (
+                <FormControl error={Boolean(fieldState.error)}>
+                  <FormLabel>Decision</FormLabel>
+                  <RadioGroup row value={field.value} onChange={(_, val) => field.onChange(val)}>
+                    <FormControlLabel
+                      value="approved"
+                      control={<Radio size="small" color="success" />}
+                      label={<Typography color="success.main" fontWeight={500}>Approve</Typography>}
+                    />
+                    <FormControlLabel
+                      value="rejected"
+                      control={<Radio size="small" color="error" />}
+                      label={<Typography color="error.main" fontWeight={500}>Reject</Typography>}
+                    />
+                  </RadioGroup>
+                  {fieldState.error?.message && (
+                    <FormHelperText>{fieldState.error.message}</FormHelperText>
+                  )}
                 </FormControl>
-                <FormLabel className="text-xs font-normal cursor-pointer">
-                  Mark all submitted proof documents as verified
-                </FormLabel>
-              </FormItem>
-            )}
-          />
+              )}
+            />
 
-          <FormField
-            control={form.control}
-            name="remarks"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Remarks (Optional)</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Enter final approval remarks..." {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <Controller
+              control={form.control}
+              name="verifyProofs"
+              render={({ field }) => (
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={Boolean(field.value)}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                    />
+                  }
+                  label={
+                    <Typography variant="caption">
+                      Mark all submitted proof documents as verified
+                    </Typography>
+                  }
+                />
+              )}
+            />
 
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={closeModal}>Cancel</Button>
-            <Button type="submit">Submit Final Approval</Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+            <Controller
+              control={form.control}
+              name="remarks"
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  multiline
+                  minRows={3}
+                  label="Remarks (Optional)"
+                  placeholder="Enter final approval remarks..."
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button type="button" variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained">
+            Submit Final Approval
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+SuperAdminApproval.isMui = true;
+SuperAdminApproval.maxWidth = 'xs';
 
 export const Delete = ({ id, code, submitFn, closeModal } = {}) => (
-  <DialogContent className="max-w-sm">
-    <DialogHeader>
-      <DialogTitle>Delete Event Order?</DialogTitle>
-      <DialogDescription>
-        Are you sure you want to delete order {code || ""}? This can be restored later.
-      </DialogDescription>
-    </DialogHeader>
-    <DialogFooter className="gap-2">
-      <Button variant="outline" onClick={closeModal}>Cancel</Button>
+  <>
+    <DialogTitle>Delete Event Order?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        Are you sure you want to delete order {code || ''}? This can be restored later.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
-        variant="destructive"
+        variant="contained"
+        color="error"
         onClick={async () => {
           await submitFn(id);
-          if (closeModal) closeModal();
+          closeModal?.();
         }}
       >
         Delete
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Delete.isMui = true;
+Delete.maxWidth = 'xs';
 
 export const Retrieve = ({ id, submitFn, closeModal } = {}) => (
-  <DialogContent className="max-w-sm">
-    <DialogHeader>
-      <DialogTitle>Restore Event Order</DialogTitle>
-      <DialogDescription>
+  <>
+    <DialogTitle>Restore Event Order</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
         Restore this previously soft-deleted event order?
-      </DialogDescription>
-    </DialogHeader>
-    <DialogFooter className="gap-2">
-      <Button variant="outline" onClick={closeModal}>Cancel</Button>
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="primary"
         onClick={async () => {
           await submitFn(id);
-          if (closeModal) closeModal();
+          closeModal?.();
         }}
       >
         Restore
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Retrieve.isMui = true;
+Retrieve.maxWidth = 'xs';
 
 export const Erase = ({ id, submitFn, closeModal } = {}) => (
-  <DialogContent className="max-w-sm">
-    <DialogHeader>
-      <DialogTitle className="text-destructive">Permanently Erase Order</DialogTitle>
-      <DialogDescription>
-        This action cannot be undone. All data relating to this event order will be permanently deleted.
-      </DialogDescription>
-    </DialogHeader>
-    <DialogFooter className="gap-2">
-      <Button variant="outline" onClick={closeModal}>Cancel</Button>
+  <>
+    <DialogTitle sx={{ color: 'error.main' }}>Permanently Erase Order</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        This action cannot be undone. All data relating to this event order will be permanently
+        deleted.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
-        variant="destructive"
+        variant="contained"
+        color="error"
         onClick={async () => {
           await submitFn(id);
-          if (closeModal) closeModal();
+          closeModal?.();
         }}
       >
         Erase Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
+Erase.isMui = true;
+Erase.maxWidth = 'xs';

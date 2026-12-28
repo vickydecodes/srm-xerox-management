@@ -1,54 +1,48 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal } from "lucide-react";
-import { Hint } from "@/core/utils/tooltip.util";
-import formatDate from "@/core/utils/formatdate.util";
-import { IconEye } from "@tabler/icons-react";
+import { Chip, Stack, Typography } from '@mui/material';
+import { RowActionsMenu } from '@/components/common/RowActionsMenu';
+import { Hint } from '@/core/utils/tooltip.util';
+import formatDate from '@/core/utils/formatdate.util';
 
 export const useCreditColumns = (credits) => {
   return [
     {
-      accessorKey: "date",
-      header: () => Hint("Date", "Transaction date"),
+      accessorKey: 'date',
+      header: () => Hint('Date', 'Transaction date'),
       cell: ({ row }) => (
-        <span className="text-muted-foreground">
+        <Typography variant="body2" color="text.secondary">
           {formatDate(row.original.date || row.original.createdAt)}
-        </span>
+        </Typography>
       ),
     },
     {
-      accessorKey: "department",
-      header: () => Hint("Department", "Department name & code"),
+      accessorKey: 'department',
+      header: () => Hint('Department', 'Department name & code'),
       cell: ({ row }) => {
         const dept = row.original.department;
         return (
-          <div className="flex flex-col">
-            <span>{dept?.name || "Unknown Department"}</span>
-            <span className="text-xs text-muted-foreground">
-              {dept?.code}
-            </span>
-          </div>
+          <Stack>
+            <span>{dept?.name || 'Unknown Department'}</span>
+            {dept?.code && (
+              <Typography variant="caption" color="text.secondary">
+                {dept.code}
+              </Typography>
+            )}
+          </Stack>
         );
       },
     },
     {
-      accessorKey: "amount",
-      header: () => Hint("Amount Paid", "Total amount paid (given)"),
+      accessorKey: 'amount',
+      header: () => Hint('Amount Paid', 'Total amount paid (given)'),
       cell: ({ row }) => (
-        <span className="font-semibold">
+        <Typography variant="body2" fontWeight={600}>
           {(row.original.amount || 0).toLocaleString()} INR
-        </span>
+        </Typography>
       ),
     },
     {
-      id: "billsTotal",
-      header: () => Hint("Bills Value", "Total amount of cleared bills (received)"),
+      id: 'billsTotal',
+      header: () => Hint('Bills Value', 'Total amount of cleared bills (received)'),
       cell: ({ row }) => {
         const bills = row.original.bills || [];
         const total = bills.reduce((sum, b) => sum + (b.total || 0), 0);
@@ -56,76 +50,74 @@ export const useCreditColumns = (credits) => {
       },
     },
     {
-      id: "excess",
-      header: () => Hint("Credit Balance Addition", "Excess payment that increased the credit balance"),
+      id: 'excess',
+      header: () => Hint('Credit Balance Addition', 'Excess payment that increased the credit balance'),
       cell: ({ row }) => {
         const amt = row.original.amount || 0;
         const bills = row.original.bills || [];
         const billsTotal = bills.reduce((sum, b) => sum + (b.total || 0), 0);
         const excess = Math.max(0, amt - billsTotal);
         return excess > 0 ? (
-          <Badge variant="outline">
-            +{excess.toLocaleString()} INR
-          </Badge>
+          <Chip size="small" variant="outlined" label={`+${excess.toLocaleString()} INR`} />
         ) : (
-          <span className="text-muted-foreground">-</span>
+          <Typography variant="body2" color="text.secondary">
+            -
+          </Typography>
         );
       },
     },
     {
-      accessorKey: "paymentMethod",
-      header: () => Hint("Method", "Payment method"),
+      accessorKey: 'paymentMethod',
+      header: () => Hint('Method', 'Payment method'),
       cell: ({ row }) => {
         const method = row.original.paymentMethod;
         const other = row.original.otherPaymentMethod;
         return (
-          <Badge variant="secondary">
-            {method === "OTHER" && other ? other.toUpperCase() : method}
-          </Badge>
+          <Chip
+            size="small"
+            label={method === 'OTHER' && other ? other.toUpperCase() : method}
+          />
         );
       },
     },
     {
-      accessorKey: "paidBy",
-      header: () => Hint("Cleared By", "User who processed the settlement"),
+      accessorKey: 'paidBy',
+      header: () => Hint('Cleared By', 'User who processed the settlement'),
       cell: ({ row }) => {
         const user = row.original.paidBy;
         return (
-          <div className="flex flex-col">
-            <span>{user?.name || "-"}</span>
-            <span className="text-xs text-muted-foreground">
-              {user?.login_id}
-            </span>
-          </div>
+          <Stack>
+            <span>{user?.name || '-'}</span>
+            {user?.login_id && (
+              <Typography variant="caption" color="text.secondary">
+                {user.login_id}
+              </Typography>
+            )}
+          </Stack>
         );
       },
     },
     {
-      accessorKey: "remarks",
-      header: () => Hint("Remarks", "Transaction remarks"),
+      accessorKey: 'remarks',
+      header: () => Hint('Remarks', 'Transaction remarks'),
       cell: ({ row }) => (
-        <span className="text-muted-foreground truncate max-w-[150px] block">
-          {row.getValue("remarks") || "-"}
-        </span>
+        <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 150 }}>
+          {row.getValue('remarks') || '-'}
+        </Typography>
       ),
     },
     {
-      id: "actions",
-      header: () => Hint("Actions", "More actions"),
+      id: 'actions',
+      header: () => Hint('Actions', 'More actions'),
       cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8">
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => credits.openViewBills(row.original)}>
-              <IconEye className="mr-2 h-4 w-4" />
-              View Bills
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowActionsMenu
+          items={[
+            {
+              label: 'View Bills',
+              onClick: () => credits.openViewBills(row.original),
+            },
+          ]}
+        />
       ),
     },
   ];

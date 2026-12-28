@@ -1,22 +1,20 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Eye, Printer, FileDown } from "lucide-react";
-import { printPdf, downloadDocx } from "@/core/api/api.service";
+import { Box, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
+import { RowActionsMenu } from '@/components/common/RowActionsMenu';
+import { printPdf, downloadDocx } from '@/core/api/api.service';
 import { notify as toast } from '@/core/contexts/toast.context';
+import { Hint } from '@/core/utils/tooltip.util';
+import formatdate from '@/core/utils/formatdate.util';
+import { useAuth } from '@/core/contexts/auth.context';
 
 const printOrderPdf = async (orderId) => {
   try {
     await printPdf(`/orders/${orderId}/pdf`);
   } catch (err) {
-    console.error("Failed to print order:", err);
-    toast.error(err?.response?.data?.message || err?.message || "Failed to print order");
+    console.error('Failed to print order:', err);
+    toast.error(err?.response?.data?.message || err?.message || 'Failed to print order');
   }
 };
 
@@ -24,37 +22,19 @@ const downloadOrderDocx = async (orderId, code) => {
   try {
     await downloadDocx(`/orders/${orderId}/docx`, `order-${code || orderId}.docx`);
   } catch (err) {
-    console.error("Failed to download order:", err);
-    toast.error(err?.response?.data?.message || err?.message || "Failed to download order");
+    console.error('Failed to download order:', err);
+    toast.error(err?.response?.data?.message || err?.message || 'Failed to download order');
   }
 };
-import { Hint } from "@/core/utils/tooltip.util";
-import formatdate from "@/core/utils/formatdate.util";
 
-import { useAuth } from "@/core/contexts/auth.context";
-import {
-  IconBuildingCommunity,
-  IconUsers,
-  IconReceipt,
-  IconCoin,
-  IconClipboardList,
-} from "@tabler/icons-react";
-
-const statusStyles = {
-  draft:
-    "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400",
-  pending:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400",
-  in_progress:
-    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-blue-400",
-  ready_for_pickup:
-    "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-400",
-  delivered:
-    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-400",
-  completed:
-    "border-green-200 bg-green-50 text-green-800 dark:border-green-900/50 dark:bg-green-950/20 dark:text-green-400",
-  rejected:
-    "border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400",
+const statusColorMap = {
+  draft: 'default',
+  pending: 'warning',
+  in_progress: 'info',
+  ready_for_pickup: 'secondary',
+  delivered: 'success',
+  completed: 'success',
+  rejected: 'error',
 };
 
 export const useOrderColumns = (orders) => {
@@ -62,260 +42,222 @@ export const useOrderColumns = (orders) => {
 
   return [
     {
-      accessorKey: "code",
-      header: () => Hint("Code", "Auto-generated order code"),
-      cell: ({ row }) => <span>{row.getValue("code") || "Draft"}</span>,
+      accessorKey: 'code',
+      header: () => Hint('Code', 'Auto-generated order code'),
+      cell: ({ row }) => <span>{row.getValue('code') || 'Draft'}</span>,
     },
     {
-      accessorKey: "department",
-      header: () => Hint("Department", "Department that raised this order"),
+      accessorKey: 'department',
+      header: () => Hint('Department', 'Department that raised this order'),
       cell: ({ row }) => {
-        const department = row.getValue("department");
-        return <span>{department?.name || department || "-"}</span>;
+        const department = row.getValue('department');
+        return <span>{department?.name || department || '-'}</span>;
       },
     },
     {
-      accessorKey: "branch",
-      header: () => Hint("Branch", "Branch this order belongs to"),
+      accessorKey: 'branch',
+      header: () => Hint('Branch', 'Branch this order belongs to'),
       cell: ({ row }) => {
-        const branch = row.getValue("branch");
-        return <span>{branch?.name || branch || "-"}</span>;
+        const branch = row.getValue('branch');
+        return <span>{branch?.name || branch || '-'}</span>;
       },
     },
     {
-      accessorKey: "shop",
-      header: () => Hint("Shop", "Shop processing this order"),
+      accessorKey: 'shop',
+      header: () => Hint('Shop', 'Shop processing this order'),
       cell: ({ row }) => {
-        const shop = row.getValue("shop");
+        const shop = row.getValue('shop');
         const status = row.original?.status;
 
-        if (!shop) return <span className="text-muted-foreground text-xs italic">All Shops</span>;
+        if (!shop) {
+          return (
+            <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+              All Shops
+            </Typography>
+          );
+        }
 
-        const isReady = status === "ready_for_pickup";
+        const isReady = status === 'ready_for_pickup';
 
         return (
-          <div className="flex items-center gap-1.5">
+          <Stack direction="row" alignItems="center" spacing={0.75}>
             {isReady && (
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
-              </span>
+              <Box
+                sx={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  bgcolor: 'primary.main',
+                }}
+              />
             )}
-            <span
-              className={
-                isReady
-                  ? "font-semibold text-indigo-600 dark:text-indigo-400"
-                  : "text-muted-foreground"
-              }
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: isReady ? 600 : 400,
+                color: isReady ? 'primary.main' : 'text.secondary',
+              }}
             >
-              {shop?.name || shop || "-"}
-            </span>
-          </div>
+              {shop?.name || shop || '-'}
+            </Typography>
+          </Stack>
         );
       },
     },
     {
-      accessorKey: "status",
-      header: () => Hint("Status", "Current order status"),
+      accessorKey: 'status',
+      header: () => Hint('Status', 'Current order status'),
       cell: ({ row }) => {
-        const status = row.getValue("status");
+        const status = row.getValue('status');
         return (
-          <Badge
-            variant="outline"
-            className={statusStyles[status] || "border-gray-200 text-gray-700"}
-          >
-            {status ? status.replace(/_/g, " ").toUpperCase() : "-"}
-          </Badge>
+          <Chip
+            size="small"
+            variant="outlined"
+            color={statusColorMap[status] || 'default'}
+            label={status ? status.replace(/_/g, ' ').toUpperCase() : '-'}
+          />
         );
       },
     },
     {
-      accessorKey: "createdAt",
-      header: () => Hint("Created", "Order creation date"),
+      accessorKey: 'createdAt',
+      header: () => Hint('Created', 'Order creation date'),
       cell: ({ row }) => (
-        <span className="text-muted-foreground">
-          {formatdate(row.getValue("createdAt"))}
-        </span>
+        <Typography variant="body2" color="text.secondary">
+          {formatdate(row.getValue('createdAt'))}
+        </Typography>
       ),
     },
     {
-      accessorKey: "actions",
-      header: () => Hint("Actions", "Manage this order"),
+      accessorKey: 'actions',
+      header: () => Hint('Actions', 'Manage this order'),
       cell: ({ row }) => {
         const order = row.original;
         const isDeleted = Boolean(order?.deleted || order?.deletedAt);
 
-        const isSuperAdmin = user?.role === "super_admin";
-        const isDeptAdmin = user?.role === "department_admin";
-        const isBranchAdmin = user?.role === "branch_admin" || user?.role === "manager";
-        const isShopOrStaff =
-          user?.role === "shop_admin" || user?.role === "staff";
+        const isSuperAdmin = user?.role === 'super_admin';
+        const isDeptAdmin = user?.role === 'department_admin';
+        const isBranchAdmin = user?.role === 'branch_admin' || user?.role === 'manager';
+        const isShopOrStaff = user?.role === 'shop_admin' || user?.role === 'staff';
 
-        const branchStatus = order.branchAdminApproval?.status || "pending";
-        const superAdminStatus = order.superAdminApproval?.status || "pending";
+        const branchStatus = order.branchAdminApproval?.status || 'pending';
+        const superAdminStatus = order.superAdminApproval?.status || 'pending';
 
-        // Action permissions
-        const canSubmit = !isDeleted && order.status === "draft" && isDeptAdmin;
-        const canEdit = !isDeleted && order.status === "draft" && isDeptAdmin;
+        const canSubmit = !isDeleted && order.status === 'draft' && isDeptAdmin;
+        const canEdit = !isDeleted && order.status === 'draft' && isDeptAdmin;
 
         const canBranchApprove =
           !isDeleted &&
-          order.status !== "draft" &&
-          order.status !== "completed" &&
-          branchStatus !== "approved" &&
+          order.status !== 'draft' &&
+          order.status !== 'completed' &&
+          branchStatus !== 'approved' &&
           isBranchAdmin;
 
         const canSuperAdminApprove =
           !isDeleted &&
-          order.status !== "draft" &&
-          order.status !== "completed" &&
-          branchStatus === "approved" &&
+          order.status !== 'draft' &&
+          order.status !== 'completed' &&
+          branchStatus === 'approved' &&
           isSuperAdmin;
 
-        // Shop Admin and Staff can convert to bill if approved
         const canConvertToBill =
           !isDeleted &&
-          (order.status === "in_progress" ||
-            order.status === "pending" ||
-            order.status === "approved") &&
+          (order.status === 'in_progress' ||
+            order.status === 'pending' ||
+            order.status === 'approved') &&
           isShopOrStaff;
 
         const canDeliver =
-          !isDeleted && order.status === "ready_for_pickup" && isShopOrStaff;
-
-        const canReadyForPickup =
-          !isDeleted && order.status === "in_progress" && isShopOrStaff;
+          !isDeleted && order.status === 'ready_for_pickup' && isShopOrStaff;
 
         const canProcess =
           !isDeleted &&
-          order.status === "pending" &&
-          superAdminStatus === "approved" &&
+          order.status === 'pending' &&
+          superAdminStatus === 'approved' &&
           isShopOrStaff;
 
         return (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-              onClick={() => orders.openView(order)}
-              title="View"
-            >
-              <Eye className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-              onClick={() => printOrderPdf(order._id)}
-              title="Print"
-            >
-              <Printer className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-blue-600 hover:text-blue-900 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-200 dark:hover:bg-blue-950/50"
-              onClick={() => downloadOrderDocx(order._id, order.code)}
-              title="Download (Word)"
-            >
-              <FileDown className="size-4" />
-            </Button>
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => orders.openView(order)}>
-                View
-              </DropdownMenuItem>
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <Tooltip title="View">
+              <IconButton size="small" onClick={() => orders.openView(order)}>
+                <VisibilityOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Print">
+              <IconButton size="small" onClick={() => printOrderPdf(order._id)}>
+                <PrintOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Download (Word)">
+              <IconButton
+                size="small"
+                color="primary"
+                onClick={() => downloadOrderDocx(order._id, order.code)}
+              >
+                <FileDownloadOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
 
-              {canSubmit && (
-                <DropdownMenuItem onClick={() => orders.submit(order._id)}>
-                  Submit Order
-                </DropdownMenuItem>
-              )}
-
-              {canEdit && (
-                <DropdownMenuItem onClick={() => orders.openEdit(order)}>
-                  Edit
-                </DropdownMenuItem>
-              )}
-
-              {canBranchApprove && (
-                <DropdownMenuItem
-                  onClick={() => orders.openApprovalDialog(order, "branch")}
-                >
-                  Branch Admin Approval
-                </DropdownMenuItem>
-              )}
-
-              {canSuperAdminApprove && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    orders.openApprovalDialog(order, "super_admin")
-                  }
-                >
-                  Super Admin Approval
-                </DropdownMenuItem>
-              )}
-
-              {canProcess && (
-                <DropdownMenuItem onClick={() => orders.inProgress(order._id)}>
-                  Start Processing
-                </DropdownMenuItem>
-              )}
-
-              {/* {canReadyForPickup && (
-                <DropdownMenuItem onClick={() => orders.readyForPickup(order._id)}>
-                  Mark Ready for Pickup
-                </DropdownMenuItem>
-              )} */}
-
-              {canConvertToBill && (
-                <DropdownMenuItem onClick={() => orders.convertToBill(order)}>
-                  Convert to Bill
-                </DropdownMenuItem>
-              )}
-
-              {canDeliver && (
-                <DropdownMenuItem onClick={() => orders.deliver(order._id)}>
-                  Mark as Delivered
-                </DropdownMenuItem>
-              )}
-
-              {isSuperAdmin && (
-                <>
-                  <DropdownMenuSeparator />
-                  {isDeleted ? (
-                    <>
-                      <DropdownMenuItem
-                        onClick={() => orders.openRetrieve(order._id)}
-                      >
-                        Retrieve
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => orders.openErase(order._id)}
-                      >
-                        Erase Permanently
-                      </DropdownMenuItem>
-                    </>
-                  ) : (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => orders.openDelete(order)}
-                    >
-                      Delete
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          </div>
+            <RowActionsMenu
+              items={[
+                { label: 'View', onClick: () => orders.openView(order) },
+                {
+                  label: 'Submit Order',
+                  hidden: !canSubmit,
+                  onClick: () => orders.submit(order._id),
+                },
+                {
+                  label: 'Edit',
+                  hidden: !canEdit,
+                  onClick: () => orders.openEdit(order),
+                },
+                {
+                  label: 'Branch Admin Approval',
+                  hidden: !canBranchApprove,
+                  onClick: () => orders.openApprovalDialog(order, 'branch'),
+                },
+                {
+                  label: 'Super Admin Approval',
+                  hidden: !canSuperAdminApprove,
+                  onClick: () => orders.openApprovalDialog(order, 'super_admin'),
+                },
+                {
+                  label: 'Start Processing',
+                  hidden: !canProcess,
+                  onClick: () => orders.inProgress(order._id),
+                },
+                {
+                  label: 'Convert to Bill',
+                  hidden: !canConvertToBill,
+                  onClick: () => orders.convertToBill(order),
+                },
+                {
+                  label: 'Mark as Delivered',
+                  hidden: !canDeliver,
+                  onClick: () => orders.deliver(order._id),
+                },
+                {
+                  label: 'Retrieve',
+                  dividerBefore: true,
+                  hidden: !(isSuperAdmin && isDeleted),
+                  onClick: () => orders.openRetrieve(order._id),
+                },
+                {
+                  label: 'Erase Permanently',
+                  color: 'error',
+                  hidden: !(isSuperAdmin && isDeleted),
+                  onClick: () => orders.openErase(order._id),
+                },
+                {
+                  label: 'Delete',
+                  color: 'error',
+                  dividerBefore: true,
+                  hidden: !(isSuperAdmin && !isDeleted),
+                  onClick: () => orders.openDelete(order),
+                },
+              ]}
+            />
+          </Stack>
         );
       },
     },

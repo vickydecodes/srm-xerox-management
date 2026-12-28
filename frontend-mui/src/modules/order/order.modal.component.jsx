@@ -1,505 +1,480 @@
-import { Button } from "@/components/ui/button";
+import { useEffect } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  DialogClose,
+  Alert,
+  AlertTitle,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/core/contexts/auth.context";
-import { useShopStore } from "@/modules/shop/shop.store";
-import { useSettingStore } from "@/modules/setting/setting.store";
+  Divider,
+  Grid,
+  Link,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import MailOutlineOutlinedIcon from '@mui/icons-material/MailOutlineOutlined';
+import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import { useAuth } from '@/core/contexts/auth.context';
+import { useShopStore } from '@/modules/shop/shop.store';
+import { useSettingStore } from '@/modules/setting/setting.store';
 import {
   orderCreateSchema,
   orderEditSchema,
   approvalSchema,
-} from "./order.schema";
-import OrderForm from "./order.form";
-import { useLoader } from "@/core/hooks/useLoader";
-import { useEffect } from "react";
-import { Mail } from "lucide-react";
+} from './order.schema';
+import OrderForm from './order.form';
+import { useLoader } from '@/core/hooks/useLoader';
 import { notify as toast } from '@/core/contexts/toast.context';
 
-const statusStyles = {
-  draft:
-    "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400",
-  pending:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400",
-  in_progress:
-    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-blue-400",
-  ready_for_pickup:
-    "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-400",
-  delivered:
-    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-400",
-  completed:
-    "border-green-200 bg-green-50 text-green-800 dark:border-green-900/50 dark:bg-green-950/20 dark:text-green-400",
-  rejected:
-    "border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400",
+const statusColorMap = {
+  draft: 'default',
+  pending: 'warning',
+  in_progress: 'info',
+  ready_for_pickup: 'secondary',
+  delivered: 'success',
+  completed: 'success',
+  rejected: 'error',
 };
 
-const approvalStatusStyles = {
-  approved:
-    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-400",
-  rejected:
-    "border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400",
-  pending:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400",
+const approvalColorMap = {
+  approved: 'success',
+  rejected: 'error',
+  pending: 'warning',
+};
+
+const openProofWindow = (proof, isImage) => {
+  if (!proof) return;
+  const win = window.open();
+  if (!win) return;
+  if (isImage) {
+    win.document.write(
+      `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${proof}" style="max-width:100%;max-height:100vh;" /></body>`
+    );
+  } else {
+    win.document.write(
+      `<body style="margin:0;"><iframe src="${proof}" frameborder="0" style="width:100vw;height:100vh;"></iframe></body>`
+    );
+  }
 };
 
 export const View = ({ order, exported, closeModal } = {}) => {
   const { user } = useAuth();
-  const { orders } = exported;
-  const isSuperAdmin = user?.role === "super_admin";
-  const isBranchAdmin = user?.role === "branch_admin" || user?.role === "manager";
-  const isDeptAdmin = user?.role === "department_admin";
-  const isShopOrStaff = user?.role === "shop_admin" || user?.role === "staff";
+  const { orders } = exported || {};
+  const isSuperAdmin = user?.role === 'super_admin';
+  const isBranchAdmin = user?.role === 'branch_admin' || user?.role === 'manager';
+  const isDeptAdmin = user?.role === 'department_admin';
+  const isShopOrStaff = user?.role === 'shop_admin' || user?.role === 'staff';
 
-  const branchStatus = order?.branchAdminApproval?.status || "pending";
-  const superAdminStatus = order?.superAdminApproval?.status || "pending";
+  const branchStatus = order?.branchAdminApproval?.status || 'pending';
+  const superAdminStatus = order?.superAdminApproval?.status || 'pending';
 
-  const canSubmit = order?.status === "draft" && (isSuperAdmin || isDeptAdmin);
-
- const canBranchApprove =
-  order?.status !== "draft" &&
-  order?.status !== "completed" &&
-  branchStatus !== "approved" &&
-  (isSuperAdmin || isBranchAdmin);
+  const canSubmit = order?.status === 'draft' && (isSuperAdmin || isDeptAdmin);
+  const canBranchApprove =
+    order?.status !== 'draft' &&
+    order?.status !== 'completed' &&
+    branchStatus !== 'approved' &&
+    (isSuperAdmin || isBranchAdmin);
 
   const canSuperAdminApprove =
-    order?.status !== "draft" &&
-    order?.status !== "completed" &&
-    branchStatus === "approved" &&
+    order?.status !== 'draft' &&
+    order?.status !== 'completed' &&
+    branchStatus === 'approved' &&
     isSuperAdmin;
 
   const canDeliver =
-    order?.status === "ready_for_pickup" && (isSuperAdmin || isShopOrStaff);
+    order?.status === 'ready_for_pickup' && (isSuperAdmin || isShopOrStaff);
 
   const canReadyForPickup =
-    order?.status === "in_progress" && (isSuperAdmin || isShopOrStaff);
+    order?.status === 'in_progress' && (isSuperAdmin || isShopOrStaff);
 
   const canProcess =
-    order?.status === "pending" &&
-    superAdminStatus === "approved" &&
+    order?.status === 'pending' &&
+    superAdminStatus === 'approved' &&
     (isSuperAdmin || isShopOrStaff);
 
   return (
-    <DialogContent className="w-2xl max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          {order?.code || "Draft Order"}
-          <Badge
-            variant="outline"
-            className={
-              statusStyles[order?.status] || "border-gray-200 text-gray-700"
-            }
-          >
-            {order?.status
-              ? order.status.replace(/_/g, " ").toUpperCase()
-              : "-"}
-          </Badge>
-        </DialogTitle>
-        <DialogDescription>
-          {order?.department?.name || "-"} · {order?.branch?.name || "-"} ·
-          Shop: {order?.shop?.name || order?.shop || "All Shops"}
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <span>{order?.code || 'Draft Order'}</span>
+          <Chip
+            size="small"
+            variant="outlined"
+            color={statusColorMap[order?.status] || 'default'}
+            label={order?.status ? order.status.replace(/_/g, ' ').toUpperCase() : '-'}
+          />
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {order?.department?.name || '-'} · {order?.branch?.name || '-'} · Shop:{' '}
+          {order?.shop?.name || order?.shop || 'All Shops'}
+        </Typography>
+      </DialogTitle>
 
-      <div className="grid gap-3 text-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Event Name</span>
-            <span>{order?.eventName || "-"}</span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Event Date</span>
-            <span>
-              {order?.eventDate
-                ? new Date(order.eventDate).toLocaleDateString(undefined, {
-                    timeZone: "UTC",
-                  })
-                : "-"}
-            </span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Approved Referral Number</span>
-            <span className="font-mono">{order?.approvedReferralNumber || "-"}</span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Approved Date</span>
-            <span>
-              {order?.approvedDate
-                ? new Date(order.approvedDate).toLocaleDateString(undefined, {
-                    timeZone: "UTC",
-                  })
-                : "-"}
-            </span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Purpose</span>
-            <span>{order?.purpose || "-"}</span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">
-              Attachment Sender Email
-            </span>
-            <span className="font-mono">{order?.attachmentEmail || "-"}</span>
-          </div>
-        </div>
-        <div className="rounded-md border p-3">
-          <span className="text-muted-foreground block mb-2">Items</span>
-          {order?.items?.length ? (
-            order.items.map((item, i) => {
-              const isCustom = item.type === "Service" && item.size === "Custom";
-              const attachmentUrl =
-                typeof item.attachment === "object"
-                  ? item.attachment?.fileData || item.attachment?.proof
-                  : item.attachment;
-              const attachmentName =
-                typeof item.attachment === "object"
-                  ? item.attachment?.filename || item.attachment?.name || "Service Document"
-                  : "Service Document";
-
-              return (
-                <div
-                  key={i}
-                  className="flex flex-col gap-1 border-b py-2.5 last:border-b-0"
-                >
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-medium text-sm">
-                        {item.name}
-                      </span>
-                      {item.size && (
-                        <span className="text-xs text-muted-foreground font-medium">
-                          ({isCustom && item.customSize ? item.customSize : item.size})
-                        </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        x{item.quantity}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-sm font-semibold">
-                        ₹{Number(item.total || (item.quantity * item.price) || 0).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                  {item.attachment && (
-                    <div className="flex items-center gap-1.5 text-xs text-primary pt-0.5">
-                      <span>📎</span>
-                      <a
-                        href={attachmentUrl}
-                        download={attachmentName}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:underline font-medium truncate max-w-[300px]"
-                      >
-                        {attachmentName}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          ) : (
-            <span>No items</span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">
-              Management Amount
-            </span>
-            <span>{Number(order?.managementAmount || 0).toFixed(2)}</span>
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">Self Support</span>
-            <span>
-              {order?.self_supports?.length
-                ? order.self_supports
-                    .map((s) => `${s.name || "Self Support"} (₹${Number(s.amount || 0).toFixed(2)})`)
-                    .join(", ")
-                : "-"}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-md border p-3">
-          <span className="text-muted-foreground block mb-2 font-medium">
-            Proof Documents ({order?.proofs?.length || 0})
-          </span>
-          {order?.proofs?.length ? (
-            <div className="space-y-2">
-              {order.proofs.map((p, idx) => {
-                const displayName =
-                  p.filename ||
-                  (p.proof.startsWith("data:")
-                    ? `Proof Document #${idx + 1}`
-                    : p.proof.split("/").pop());
-                const isImage =
-                  p.mimetype?.startsWith("image") ||
-                  p.proof.startsWith("data:image");
-
-                return (
-                  <div
-                    key={idx}
-                    className="flex flex-col gap-2 bg-muted/40 p-2.5 rounded text-xs border"
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          <Grid container spacing={1.5}>
+            {[
+              { label: 'Event Name', value: order?.eventName },
+              {
+                label: 'Event Date',
+                value: order?.eventDate
+                  ? new Date(order.eventDate).toLocaleDateString(undefined, { timeZone: 'UTC' })
+                  : '-',
+              },
+              {
+                label: 'Approved Referral Number',
+                value: order?.approvedReferralNumber,
+                mono: true,
+              },
+              {
+                label: 'Approved Date',
+                value: order?.approvedDate
+                  ? new Date(order.approvedDate).toLocaleDateString(undefined, { timeZone: 'UTC' })
+                  : '-',
+              },
+              { label: 'Purpose', value: order?.purpose },
+              { label: 'Attachment Sender Email', value: order?.attachmentEmail, mono: true },
+            ].map((item) => (
+              <Grid key={item.label} size={{ xs: 12, md: 6 }}>
+                <Paper variant="outlined" sx={{ p: 1.5 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {item.label}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={item.mono ? { fontFamily: 'monospace' } : undefined}
                   >
-                    <div className="flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!p?.proof) return;
-                          const win = window.open();
-                          if (win) {
-                            if (isImage) {
-                              win.document.write(
-                                `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${p.proof}" style="max-width:100%;max-height:100vh;" /></body>`
-                              );
-                            } else {
-                              win.document.write(
-                                `<body style="margin:0;"><iframe src="${p.proof}" frameborder="0" style="width:100vw;height:100vh;"></iframe></body>`
-                              );
-                            }
-                          }
-                        }}
-                        className="text-blue-600 dark:text-blue-400 underline hover:text-blue-800 font-medium truncate max-w-full text-left"
-                      >
-                        📄 {displayName}
-                      </button>
-                    </div>
-                    {isImage && (
-                      <div className="mt-1 max-w-full overflow-hidden rounded border bg-background p-1">
-                        <img
-                          src={p.proof}
-                          alt={displayName}
-                          className="max-h-36 rounded object-contain"
-                        />
-                      </div>
+                    {item.value || '-'}
+                  </Typography>
+                </Paper>
+              </Grid>
+            ))}
+          </Grid>
+
+          <Paper variant="outlined" sx={{ p: 1.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              Items
+            </Typography>
+            {order?.items?.length ? (
+              <Stack spacing={1}>
+                {order.items.map((item, i) => {
+                  const isCustom = item.type === 'Service' && item.size === 'Custom';
+                  const attachmentUrl =
+                    typeof item.attachment === 'object'
+                      ? item.attachment?.fileData || item.attachment?.proof
+                      : item.attachment;
+                  const attachmentName =
+                    typeof item.attachment === 'object'
+                      ? item.attachment?.filename || item.attachment?.name || 'Service Document'
+                      : 'Service Document';
+
+                  return (
+                    <Box key={i}>
+                      {i > 0 && <Divider sx={{ mb: 1 }} />}
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Stack direction="row" alignItems="center" spacing={0.75} flexWrap="wrap">
+                          <Typography variant="body2" fontWeight={500}>
+                            {item.name}
+                          </Typography>
+                          {item.size && (
+                            <Typography variant="caption" color="text.secondary">
+                              ({isCustom && item.customSize ? item.customSize : item.size})
+                            </Typography>
+                          )}
+                          <Typography variant="caption" color="text.secondary">
+                            x{item.quantity}
+                          </Typography>
+                        </Stack>
+                        <Typography variant="body2" fontWeight={600}>
+                          ₹{Number(item.total || item.quantity * item.price || 0).toFixed(2)}
+                        </Typography>
+                      </Stack>
+                      {item.attachment && (
+                        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 0.5 }}>
+                          <AttachFileOutlinedIcon fontSize="small" color="primary" />
+                          <Link
+                            href={attachmentUrl}
+                            download={attachmentName}
+                            target="_blank"
+                            rel="noreferrer"
+                            underline="hover"
+                            variant="caption"
+                          >
+                            {attachmentName}
+                          </Link>
+                        </Stack>
+                      )}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            ) : (
+              <Typography variant="body2">No items</Typography>
+            )}
+          </Paper>
+
+          <Grid container spacing={1.5}>
+            <Grid size={{ xs: 6 }}>
+              <Paper variant="outlined" sx={{ p: 1.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Management Amount
+                </Typography>
+                <Typography variant="body2">
+                  {Number(order?.managementAmount || 0).toFixed(2)}
+                </Typography>
+              </Paper>
+            </Grid>
+            <Grid size={{ xs: 6 }}>
+              <Paper variant="outlined" sx={{ p: 1.5 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Self Support
+                </Typography>
+                <Typography variant="body2">
+                  {order?.self_supports?.length
+                    ? order.self_supports
+                        .map(
+                          (s) =>
+                            `${s.name || 'Self Support'} (₹${Number(s.amount || 0).toFixed(2)})`
+                        )
+                        .join(', ')
+                    : '-'}
+                </Typography>
+              </Paper>
+            </Grid>
+          </Grid>
+
+          <Paper variant="outlined" sx={{ p: 1.5 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+              Proof Documents ({order?.proofs?.length || 0})
+            </Typography>
+            {order?.proofs?.length ? (
+              <Stack spacing={1}>
+                {order.proofs.map((p, idx) => {
+                  const displayName =
+                    p.filename ||
+                    (p.proof.startsWith('data:')
+                      ? `Proof Document #${idx + 1}`
+                      : p.proof.split('/').pop());
+                  const isImage =
+                    p.mimetype?.startsWith('image') || p.proof.startsWith('data:image');
+
+                  return (
+                    <Paper key={idx} variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                      <Stack spacing={1}>
+                        <Button
+                          variant="text"
+                          size="small"
+                          startIcon={<DescriptionOutlinedIcon fontSize="small" />}
+                          onClick={() => openProofWindow(p.proof, isImage)}
+                          sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
+                        >
+                          {displayName}
+                        </Button>
+                        {isImage && (
+                          <Box
+                            component="img"
+                            src={p.proof}
+                            alt={displayName}
+                            sx={{ maxHeight: 144, objectFit: 'contain', borderRadius: 1 }}
+                          />
+                        )}
+                      </Stack>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            ) : (
+              <Typography variant="caption" color="text.secondary">
+                No proof documents attached
+              </Typography>
+            )}
+          </Paper>
+
+          <Grid container spacing={1.5}>
+            {[
+              { label: 'Branch Admin Approval', data: order?.branchAdminApproval },
+              { label: 'Super Admin Approval', data: order?.superAdminApproval },
+            ].map((item) => {
+              const st = item.data?.status || 'pending';
+              return (
+                <Grid key={item.label} size={{ xs: 6 }}>
+                  <Paper variant="outlined" sx={{ p: 1.5 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                      {item.label}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color={approvalColorMap[st] || 'default'}
+                      label={st.toUpperCase()}
+                    />
+                    {item.data?.remarks && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                        {item.data.remarks}
+                      </Typography>
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              No proof documents attached
-            </span>
+                  </Paper>
+                </Grid>
+              );
+            })}
+          </Grid>
+
+          {order?.approvalHistory && order.approvalHistory.length > 0 && (
+            <Paper variant="outlined" sx={{ p: 1.5 }}>
+              <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+                Approval History Track
+              </Typography>
+              <Stack spacing={1.5} sx={{ pl: 2, borderLeft: 2, borderColor: 'divider' }}>
+                {order.approvalHistory.map((history, idx) => (
+                  <Box key={idx}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="caption" fontWeight={600}>
+                        {history.approver?.role === 'branch_admin'
+                          ? 'Branch Admin'
+                          : history.approver?.role === 'manager'
+                            ? 'Manager'
+                            : history.approver?.role === 'super_admin'
+                              ? 'Super Admin'
+                              : history.approver?.role === 'department_admin'
+                                ? 'Department Admin'
+                                : 'User'}
+                        :{' '}
+                        <Box
+                          component="span"
+                          color={
+                            history.status === 'approved'
+                              ? 'success.main'
+                              : history.status === 'rejected'
+                                ? 'error.main'
+                                : 'primary.main'
+                          }
+                        >
+                          {history.status === 'draft'
+                            ? 'Draft Created'
+                            : history.status === 'submitted'
+                              ? 'Submitted for Approval'
+                              : history.status.toUpperCase()}
+                        </Box>
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {new Date(history.date).toLocaleString()}
+                      </Typography>
+                    </Stack>
+                    {history.approver && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        By: {history.approver.name || history.approver.email}
+                      </Typography>
+                    )}
+                    {history.remarks && (
+                      <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic', display: 'block', mt: 0.25 }}>
+                        &quot;{history.remarks}&quot;
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </Stack>
+            </Paper>
           )}
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">
-              Branch Admin Approval
-            </span>
-            <Badge
-              variant="outline"
-              className={
-                approvalStatusStyles[
-                  order?.branchAdminApproval?.status || "pending"
-                ]
-              }
-            >
-              {(order?.branchAdminApproval?.status || "pending").toUpperCase()}
-            </Badge>
-            {order?.branchAdminApproval?.remarks && (
-              <p className="text-xs text-muted-foreground mt-1">
-                {order.branchAdminApproval.remarks}
-              </p>
-            )}
-          </div>
-          <div className="rounded-md border p-3">
-            <span className="text-muted-foreground block">
-              Super Admin Approval
-            </span>
-            <Badge
-              variant="outline"
-              className={
-                approvalStatusStyles[
-                  order?.superAdminApproval?.status || "pending"
-                ]
-              }
-            >
-              {(order?.superAdminApproval?.status || "pending").toUpperCase()}
-            </Badge>
-            {order?.superAdminApproval?.remarks && (
-              <p className="text-xs text-muted-foreground mt-1">
-                {order.superAdminApproval.remarks}
-              </p>
-            )}
-          </div>
-        </div>
+          {order?.status === 'draft' && (!order?.proofs || order.proofs.length === 0) && (
+            <Alert severity="warning" icon={<WarningAmberOutlinedIcon fontSize="small" />}>
+              At least one proof document (Image or signed PDF) is required before this order can be
+              submitted for approval.
+            </Alert>
+          )}
+        </Stack>
+      </DialogContent>
 
-        {order?.approvalHistory && order.approvalHistory.length > 0 && (
-          <div className="rounded-md border p-3 mt-3">
-            <span className="text-muted-foreground block mb-2 font-medium">
-              Approval History Track
-            </span>
-            <div className="relative pl-4 border-l border-muted space-y-3">
-              {order.approvalHistory.map((history, idx) => (
-                <div key={idx} className="relative text-xs">
-                  {/* Timeline dot */}
-                  <span
-                    className={`absolute -left-[21px] top-1 size-2 rounded-full border bg-background ${
-                      history.status === "approved"
-                        ? "border-emerald-500 bg-emerald-50"
-                        : history.status === "rejected"
-                          ? "border-red-500 bg-red-50"
-                          : history.status === "submitted"
-                            ? "border-blue-500 bg-blue-50"
-                            : "border-gray-400 bg-gray-50"
-                    }`}
-                  />
-                  <div className="flex justify-between font-semibold text-foreground">
-                    <span>
-                      {history.approver?.role === "branch_admin"
-                        ? "Branch Admin"
-                        : history.approver?.role === "manager"
-                          ? "Manager"
-                          : history.approver?.role === "super_admin"
-                            ? "Super Admin"
-                            : history.approver?.role === "department_admin"
-                              ? "Department Admin"
-                              : "User"}
-                      :{" "}
-                      <span
-                        className={
-                          history.status === "approved"
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : history.status === "rejected"
-                              ? "text-red-600 dark:text-red-400"
-                              : history.status === "submitted"
-                                ? "text-blue-600 dark:text-blue-400"
-                                : "text-gray-600 dark:text-gray-400"
-                        }
-                      >
-                        {history.status === "draft"
-                          ? "Draft Created"
-                          : history.status === "submitted"
-                            ? "Submitted for Approval"
-                            : history.status.toUpperCase()}
-                      </span>
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-normal">
-                      {new Date(history.date).toLocaleString()}
-                    </span>
-                  </div>
-                  {history.approver && (
-                    <div className="text-muted-foreground text-[10px]">
-                      By: {history.approver.name || history.approver.email}
-                    </div>
-                  )}
-                  {history.remarks && (
-                    <p className="bg-muted/50 p-1.5 rounded mt-1 text-muted-foreground break-all italic">
-                      "{history.remarks}"
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+      <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
+        {canSubmit && (
+          <Button
+            variant="contained"
+            disabled={!order?.proofs || order.proofs.length === 0}
+            onClick={async () => {
+              await orders.submit(order._id);
+              closeModal?.();
+            }}
+          >
+            Submit Order
+          </Button>
         )}
-      </div>
-
-      <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mt-4">
-        {order?.status === "draft" && (!order?.proofs || order.proofs.length === 0) && (
-          <div className="w-full text-xs p-2.5 rounded border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
-            ⚠️ At least one proof document (Image or signed PDF) is required before this order can be submitted for approval.
-          </div>
+        {canBranchApprove && (
+          <Button
+            variant="contained"
+            onClick={() => {
+              closeModal?.();
+              orders.openApprovalDialog(order, 'branch');
+            }}
+          >
+            Branch Admin Approval
+          </Button>
         )}
-        <div className="flex flex-wrap gap-2">
-          {canSubmit && (
-            <Button
-              disabled={!order?.proofs || order.proofs.length === 0}
-              title={
-                !order?.proofs || order.proofs.length === 0
-                  ? "Upload at least one proof document before submitting"
-                  : ""
-              }
-              onClick={async () => {
-                await orders.submit(order._id);
-                if (closeModal) closeModal();
-              }}
-            >
-              Submit Order
-            </Button>
-          )}
-          {canBranchApprove && (
-            <Button
-              onClick={() => {
-                if (closeModal) closeModal();
-                orders.openApprovalDialog(order, "branch");
-              }}
-            >
-              Branch Admin Approval
-            </Button>
-          )}
-          {canSuperAdminApprove && (
-            <Button
-              onClick={() => {
-                if (closeModal) closeModal();
-                orders.openApprovalDialog(order, "super_admin");
-              }}
-            >
-              Super Admin Approval
-            </Button>
-          )}
-          {canDeliver && (
-            <Button
-              onClick={async () => {
-                await orders.deliver(order._id);
-                if (closeModal) closeModal();
-              }}
-            >
-              Mark as Delivered
-            </Button>
-          )}
-          {canReadyForPickup && (
-            <Button
-              onClick={async () => {
-                await orders.readyForPickup(order._id);
-                if (closeModal) closeModal();
-              }}
-            >
-              Mark Ready for Pickup
-            </Button>
-          )}
-          {canProcess && (
-            <Button
-              onClick={async () => {
-                await orders.inProgress(order._id);
-                if (closeModal) closeModal();
-              }}
-            >
-              Start Processing
-            </Button>
-          )}
-        </div>
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
+        {canSuperAdminApprove && (
+          <Button
+            variant="contained"
+            onClick={() => {
+              closeModal?.();
+              orders.openApprovalDialog(order, 'super_admin');
+            }}
+          >
+            Super Admin Approval
+          </Button>
+        )}
+        {canDeliver && (
+          <Button
+            variant="contained"
+            onClick={async () => {
+              await orders.deliver(order._id);
+              closeModal?.();
+            }}
+          >
+            Mark as Delivered
+          </Button>
+        )}
+        {canReadyForPickup && (
+          <Button
+            variant="contained"
+            onClick={async () => {
+              await orders.readyForPickup(order._id);
+              closeModal?.();
+            }}
+          >
+            Mark Ready for Pickup
+          </Button>
+        )}
+        {canProcess && (
+          <Button
+            variant="contained"
+            onClick={async () => {
+              await orders.inProgress(order._id);
+              closeModal?.();
+            }}
+          >
+            Start Processing
+          </Button>
+        )}
+        <Button variant="outlined" onClick={closeModal}>
+          Close
+        </Button>
+      </DialogActions>
+    </>
   );
 };
+View.isMui = true;
+View.maxWidth = 'md';
 
 export const Create = ({
   submitFn = () => {},
@@ -510,28 +485,25 @@ export const Create = ({
   const shops = useShopStore((state) => state.list);
 
   const userBranchId =
-    typeof user?.branch === "object" ? user.branch?._id : user?.branch || "";
+    typeof user?.branch === 'object' ? user.branch?._id : user?.branch || '';
   const userDeptId =
-    typeof user?.department === "object"
-      ? user.department?._id
-      : user?.department || "";
-
-  const isSuperAdmin = user?.role === "super_admin";
+    typeof user?.department === 'object' ? user.department?._id : user?.department || '';
+  const isSuperAdmin = user?.role === 'super_admin';
 
   const form = useForm({
     resolver: zodResolver(orderCreateSchema),
     defaultValues: {
-      branch: userBranchId ? String(userBranchId) : "",
-      department: userDeptId ? String(userDeptId) : "",
-      shop: "",
+      branch: userBranchId ? String(userBranchId) : '',
+      department: userDeptId ? String(userDeptId) : '',
+      shop: '',
       orderType: undefined,
-      eventName: "",
-      eventDate: "",
-      approvedReferralNumber: "",
-      approvedDate: "",
-      purpose: "",
-      attachmentEmail: "",
-      fundingMethod: "",
+      eventName: '',
+      eventDate: '',
+      approvedReferralNumber: '',
+      approvedDate: '',
+      purpose: '',
+      attachmentEmail: '',
+      fundingMethod: '',
       managementAmount: 0,
       self_supports: [],
       items: [],
@@ -545,12 +517,11 @@ export const Create = ({
   const loadSettings = createPreset(exported?.settings);
   const loadShops = createPreset(exported?.shops);
 
-  const watchedEventDate = form.watch("eventDate");
+  const watchedEventDate = form.watch('eventDate');
   const minDateStr = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const isLocked = Boolean(watchedEventDate && watchedEventDate < minDateStr);
 
-  const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
+  const { loading, ErrorAlert, clearError } = useAsync(submitFn);
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -565,7 +536,7 @@ export const Create = ({
           const { attachmentFile, ...cleanItem } = item;
           if (attachmentFile) {
             itemAttachmentFiles.push({ index: idx, file: attachmentFile });
-            if (cleanItem.attachment && typeof cleanItem.attachment === "object") {
+            if (cleanItem.attachment && typeof cleanItem.attachment === 'object') {
               cleanItem.attachment = {
                 filename: cleanItem.attachment.filename || attachmentFile.name,
                 mimetype: cleanItem.attachment.mimetype || attachmentFile.type,
@@ -580,14 +551,11 @@ export const Create = ({
         const formData = new FormData();
         Object.entries(rest).forEach(([key, val]) => {
           if (val !== undefined && val !== null) {
-            formData.append(
-              key,
-              typeof val === "object" ? JSON.stringify(val) : String(val)
-            );
+            formData.append(key, typeof val === 'object' ? JSON.stringify(val) : String(val));
           }
         });
         if (proofFiles) {
-          proofFiles.forEach((file) => formData.append("proofs", file));
+          proofFiles.forEach((file) => formData.append('proofs', file));
         }
         itemAttachmentFiles.forEach(({ index, file }) => {
           formData.append(`item_attachment_${index}`, file);
@@ -613,18 +581,17 @@ export const Create = ({
     settingConfig?.srmCollegeEmail ||
     exported?.settings?.config?.srmCollegeEmail ||
     exported?.settings?.state?.srmCollegeEmail ||
-    "srmxerox@srmist.edu.in";
+    'srmxerox@srmist.edu.in';
 
   const handleOrderFormInvalid = (errors) => {
-    console.error("Order form validation errors:", errors);
     const messages = [];
-    if (errors.orderType) messages.push("Please select type of order");
-    if (errors.eventName) messages.push("Please enter event name");
-    if (errors.eventDate) messages.push(errors.eventDate.message || "Event date must be at least 72 hours in advance");
-    if (errors.approvedReferralNumber) messages.push("Please enter approved referral number");
-    if (errors.approvedDate) messages.push("Please enter approved date");
-    if (errors.purpose) messages.push("Please enter purpose");
-    if (errors.attachmentEmail) messages.push(errors.attachmentEmail.message || "Please enter a valid email address");
+    if (errors.orderType) messages.push('Please select type of order');
+    if (errors.eventName) messages.push('Please enter event name');
+    if (errors.eventDate) messages.push(errors.eventDate.message || 'Event date must be at least 72 hours in advance');
+    if (errors.approvedReferralNumber) messages.push('Please enter approved referral number');
+    if (errors.approvedDate) messages.push('Please enter approved date');
+    if (errors.purpose) messages.push('Please enter purpose');
+    if (errors.attachmentEmail) messages.push(errors.attachmentEmail.message || 'Please enter a valid email address');
     if (errors.items) {
       if (errors.items.message || errors.items.root?.message) {
         messages.push(errors.items.message || errors.items.root?.message);
@@ -639,88 +606,107 @@ export const Create = ({
         });
       }
     }
-    if (errors.proofFiles) messages.push(errors.proofFiles.message || "At least one proof document (Image or PDF) is required");
-    if (errors.fundingMethod) messages.push("Please choose a payment method");
-    if (errors.managementAmount) messages.push(errors.managementAmount.message || "Management amount must be greater than 0");
-    if (errors.self_supports || errors.sponsors) messages.push("Please check self-support entries");
+    if (errors.proofFiles) messages.push(errors.proofFiles.message || 'At least one proof document (Image or PDF) is required');
+    if (errors.fundingMethod) messages.push('Please choose a payment method');
+    if (errors.managementAmount) messages.push(errors.managementAmount.message || 'Management amount must be greater than 0');
+    if (errors.self_supports || errors.sponsors) messages.push('Please check self-support entries');
 
-    const firstMsg = messages[0] || "Please fill in all required fields before saving";
-    toast.error(firstMsg);
+    toast.error(messages[0] || 'Please fill in all required fields before saving');
   };
 
   return (
-    <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>Create Order</DialogTitle>
-        <DialogDescription>Raise a new order</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Create Order
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Raise a new order
+        </Typography>
+      </DialogTitle>
 
-      <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4 text-sm text-indigo-900 flex items-start gap-3 shadow-sm dark:border-indigo-950 dark:bg-indigo-950/20 dark:text-indigo-200 my-2">
-        <Mail className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5 dark:text-indigo-400" />
-        <div className="flex-1">
-          <h5 className="font-semibold mb-1 text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-            Important Instruction
-          </h5>
-          <p className="text-xs leading-relaxed text-indigo-600 dark:text-indigo-400">
-            Please email your attachments/files to:{" "}
-            <strong className="text-indigo-900 font-bold select-all underline decoration-dashed dark:text-indigo-200">
-              {collegeEmail}
-            </strong>
-            . Ensure you fill the email from which you sent them in the field
-            below.
-          </p>
-        </div>
-      </div>
+      <form onSubmit={form.handleSubmit(onSubmit, handleOrderFormInvalid)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5}>
+            <Alert severity="info" icon={<MailOutlineOutlinedIcon fontSize="small" />}>
+              <AlertTitle>Important Instruction</AlertTitle>
+              Please email your attachments/files to:{' '}
+              <Box component="strong" sx={{ userSelect: 'all', textDecoration: 'underline' }}>
+                {collegeEmail}
+              </Box>
+              . Ensure you fill the email from which you sent them in the field below.
+            </Alert>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit, handleOrderFormInvalid)}
-        >
-          <OrderForm
-            form={form}
-            branches={exported?.branches?.state || []}
-            departments={exported?.departments?.state || []}
-            shops={shops || []}
-            searchProducts={exported?.search?.searchProducts}
-            lockBranchDept={!isSuperAdmin} // optional: lock for non-super-admin
-          />
-          {Object.keys(form.formState.errors).length > 0 && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
-              <p className="font-semibold">Please correct the following before saving:</p>
-              <ul className="list-disc list-inside space-y-0.5">
-                {form.formState.errors.orderType && <li>Please select Type of Order</li>}
-                {form.formState.errors.eventName && <li>Event Name is required</li>}
-                {form.formState.errors.eventDate && <li>{form.formState.errors.eventDate.message || "Event Date must be at least 72 hours in advance"}</li>}
-                {form.formState.errors.approvedReferralNumber && <li>Approved Referral Number is required</li>}
-                {form.formState.errors.approvedDate && <li>Approved Date is required</li>}
-                {form.formState.errors.purpose && <li>Purpose is required</li>}
-                {form.formState.errors.attachmentEmail && (
-                  <li>{form.formState.errors.attachmentEmail.message || "Valid Attachment Sender Email is required"}</li>
-                )}
-                {form.formState.errors.items && (
-                  <li>{form.formState.errors.items.message || form.formState.errors.items.root?.message || "Please add at least one item and attach documents for Work Order services"}</li>
-                )}
-                {form.formState.errors.proofFiles && (
-                  <li>{form.formState.errors.proofFiles.message || "At least one proof document (Image or PDF) is required"}</li>
-                )}
-              </ul>
-            </div>
-          )}
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving.." disabled={isLocked}>
-              {isLocked ? "Locked (< 72h)" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+            <OrderForm
+              form={form}
+              branches={exported?.branches?.state || []}
+              departments={exported?.departments?.state || []}
+              shops={shops || []}
+              searchProducts={exported?.search?.searchProducts}
+              lockBranchDept={!isSuperAdmin}
+            />
+
+            {Object.keys(form.formState.errors).length > 0 && (
+              <Alert severity="error" variant="outlined">
+                <AlertTitle>Please correct the following before saving:</AlertTitle>
+                <Box component="ul" sx={{ pl: 2, m: 0 }}>
+                  {form.formState.errors.orderType && <li>Please select Type of Order</li>}
+                  {form.formState.errors.eventName && <li>Event Name is required</li>}
+                  {form.formState.errors.eventDate && (
+                    <li>
+                      {form.formState.errors.eventDate.message ||
+                        'Event Date must be at least 72 hours in advance'}
+                    </li>
+                  )}
+                  {form.formState.errors.approvedReferralNumber && (
+                    <li>Approved Referral Number is required</li>
+                  )}
+                  {form.formState.errors.approvedDate && <li>Approved Date is required</li>}
+                  {form.formState.errors.purpose && <li>Purpose is required</li>}
+                  {form.formState.errors.attachmentEmail && (
+                    <li>
+                      {form.formState.errors.attachmentEmail.message ||
+                        'Valid Attachment Sender Email is required'}
+                    </li>
+                  )}
+                  {form.formState.errors.items && (
+                    <li>
+                      {form.formState.errors.items.message ||
+                        form.formState.errors.items.root?.message ||
+                        'Please add at least one item and attach documents for Work Order services'}
+                    </li>
+                  )}
+                  {form.formState.errors.proofFiles && (
+                    <li>
+                      {form.formState.errors.proofFiles.message ||
+                        'At least one proof document (Image or PDF) is required'}
+                    </li>
+                  )}
+                </Box>
+              </Alert>
+            )}
+
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading || isLocked}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving..' : isLocked ? 'Locked (< 72h)' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
+Create.maxWidth = 'md';
 
 export const Edit = ({
   order,
@@ -732,41 +718,37 @@ export const Edit = ({
   const form = useForm({
     resolver: zodResolver(orderEditSchema),
     defaultValues: {
-      shop: order?.shop?._id || order?.shop || "",
-      branch: order?.branch?._id || order?.branch || "",
-      department: order?.department?._id || order?.department || "",
+      shop: order?.shop?._id || order?.shop || '',
+      branch: order?.branch?._id || order?.branch || '',
+      department: order?.department?._id || order?.department || '',
       orderType: order?.orderType || undefined,
-      eventName: order?.eventName || "",
-      eventDate: order?.eventDate
-        ? new Date(order.eventDate).toISOString().slice(0, 10)
-        : "",
-      approvedReferralNumber: order?.approvedReferralNumber || "",
-      approvedDate: order?.approvedDate
-        ? new Date(order.approvedDate).toISOString().slice(0, 10)
-        : "",
-      purpose: order?.purpose || "",
-      attachmentEmail: order?.attachmentEmail || "",
-      fundingMethod: "",
+      eventName: order?.eventName || '',
+      eventDate: order?.eventDate ? new Date(order.eventDate).toISOString().slice(0, 10) : '',
+      approvedReferralNumber: order?.approvedReferralNumber || '',
+      approvedDate: order?.approvedDate ? new Date(order.approvedDate).toISOString().slice(0, 10) : '',
+      purpose: order?.purpose || '',
+      attachmentEmail: order?.attachmentEmail || '',
+      fundingMethod: '',
       managementAmount: order?.managementAmount || 0,
-      self_supports: order?.self_supports || order?.self_supports || [],
+      self_supports: order?.self_supports || [],
       proofFiles: [],
       items:
         order?.items?.map((i) => ({
           type: i.type,
-          item: i.item?._id || i.item || "",
+          item: i.item?._id || i.item || '',
           name: i.name,
           quantity: i.quantity,
           price: i.price,
           variant: i.variant,
-          size: i.size || "",
-          customSize: i.customSize || "",
+          size: i.size || '',
+          customSize: i.customSize || '',
           customPriceAdded: i.customPriceAdded ?? false,
-          customWidth: i.customWidth ?? "",
-          customHeight: i.customHeight ?? "",
-          customUnit: i.customUnit || "ft",
-          customRate: i.customRate ?? "",
+          customWidth: i.customWidth ?? '',
+          customHeight: i.customHeight ?? '',
+          customUnit: i.customUnit || 'ft',
+          customRate: i.customRate ?? '',
           sizes: i.item?.sizes || i.sizes || [],
-          isCustomSize: i.size === "Custom" || i.item?.isCustomSize || i.isCustomSize || false,
+          isCustomSize: i.size === 'Custom' || i.item?.isCustomSize || i.isCustomSize || false,
           attachment: i.attachment || null,
           attachmentFile: null,
         })) || [],
@@ -779,12 +761,11 @@ export const Edit = ({
   const loadSettings = createPreset(exported?.settings);
   const loadShops = createPreset(exported?.shops);
 
-  const watchedEventDate = form.watch("eventDate");
+  const watchedEventDate = form.watch('eventDate');
   const minDateStr = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const isLocked = Boolean(watchedEventDate && watchedEventDate < minDateStr);
 
-  const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
+  const { loading, ErrorAlert, clearError } = useAsync(submitFn);
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -798,7 +779,7 @@ export const Edit = ({
           const { attachmentFile, ...cleanItem } = item;
           if (attachmentFile) {
             itemAttachmentFiles.push({ index: idx, file: attachmentFile });
-            if (cleanItem.attachment && typeof cleanItem.attachment === "object") {
+            if (cleanItem.attachment && typeof cleanItem.attachment === 'object') {
               cleanItem.attachment = {
                 filename: cleanItem.attachment.filename || attachmentFile.name,
                 mimetype: cleanItem.attachment.mimetype || attachmentFile.type,
@@ -813,14 +794,11 @@ export const Edit = ({
         const formData = new FormData();
         Object.entries(rest).forEach(([key, val]) => {
           if (val !== undefined && val !== null) {
-            formData.append(
-              key,
-              typeof val === "object" ? JSON.stringify(val) : String(val)
-            );
+            formData.append(key, typeof val === 'object' ? JSON.stringify(val) : String(val));
           }
         });
         if (proofFiles) {
-          proofFiles.forEach((file) => formData.append("proofs", file));
+          proofFiles.forEach((file) => formData.append('proofs', file));
         }
         itemAttachmentFiles.forEach(({ index, file }) => {
           formData.append(`item_attachment_${index}`, file);
@@ -846,80 +824,64 @@ export const Edit = ({
     settingConfig?.srmCollegeEmail ||
     exported?.settings?.config?.srmCollegeEmail ||
     exported?.settings?.state?.srmCollegeEmail ||
-    "srmxerox@srmist.edu.in";
+    'srmxerox@srmist.edu.in';
 
   return (
-    <DialogContent className="w-2xl max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>Edit Order {order?.code}</DialogTitle>
-        <DialogDescription>Update this order before approval</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Edit Order {order?.code}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Update this order before approval
+        </Typography>
+      </DialogTitle>
 
-      <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4 text-sm text-indigo-900 flex items-start gap-3 shadow-sm dark:border-indigo-950 dark:bg-indigo-950/20 dark:text-indigo-200 my-2">
-        <Mail className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5 dark:text-indigo-400" />
-        <div className="flex-1">
-          <h5 className="font-semibold mb-1 text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-            Important Instruction
-          </h5>
-          <p className="text-xs leading-relaxed text-indigo-600 dark:text-indigo-400">
-            Please email your attachments/files to:{" "}
-            <strong className="text-indigo-900 font-bold select-all underline decoration-dashed dark:text-indigo-200">
-              {collegeEmail}
-            </strong>
-            . Ensure you fill the email from which you sent them in the field
-            below.
-          </p>
-        </div>
-      </div>
+      <form
+        onSubmit={form.handleSubmit(onSubmit, () => {
+          toast.error('Please fill in all required fields before saving');
+        })}
+      >
+        <DialogContent dividers>
+          <Stack spacing={2.5}>
+            <Alert severity="info" icon={<MailOutlineOutlinedIcon fontSize="small" />}>
+              <AlertTitle>Important Instruction</AlertTitle>
+              Please email your attachments/files to:{' '}
+              <Box component="strong" sx={{ userSelect: 'all', textDecoration: 'underline' }}>
+                {collegeEmail}
+              </Box>
+              . Ensure you fill the email from which you sent them in the field below.
+            </Alert>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit, (errors) => {
-            console.error("Order edit validation errors:", errors);
-            toast.error("Please fill in all required fields before saving");
-          })}
-        >
-          <OrderForm
-            form={form}
-            branches={exported?.branches?.state || []}
-            departments={exported?.departments?.state || []}
-            shops={shops || []}
-            searchProducts={exported?.search?.searchProducts}
-          />
-          {Object.keys(form.formState.errors).length > 0 && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
-              <p className="font-semibold">Please correct the following before saving:</p>
-              <ul className="list-disc list-inside space-y-0.5">
-                {form.formState.errors.orderType && <li>Please select Type of Order</li>}
-                {form.formState.errors.eventName && <li>Event Name is required</li>}
-                {form.formState.errors.eventDate && <li>{form.formState.errors.eventDate.message || "Event Date must be at least 72 hours in advance"}</li>}
-                {form.formState.errors.approvedReferralNumber && <li>Approved Referral Number is required</li>}
-                {form.formState.errors.approvedDate && <li>Approved Date is required</li>}
-                {form.formState.errors.purpose && <li>Purpose is required</li>}
-                {form.formState.errors.attachmentEmail && (
-                  <li>{form.formState.errors.attachmentEmail.message || "Valid Attachment Sender Email is required"}</li>
-                )}
-                {form.formState.errors.items && (
-                  <li>{form.formState.errors.items.message || form.formState.errors.items.root?.message || "Please add at least one item and attach documents for Work Order services"}</li>
-                )}
-              </ul>
-            </div>
-          )}
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving.." disabled={isLocked}>
-              {isLocked ? "Locked (< 72h)" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+            <OrderForm
+              form={form}
+              branches={exported?.branches?.state || []}
+              departments={exported?.departments?.state || []}
+              shops={shops || []}
+              searchProducts={exported?.search?.searchProducts}
+            />
+
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading || isLocked}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving..' : isLocked ? 'Locked (< 72h)' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Edit.isMui = true;
+Edit.maxWidth = 'md';
 
 export const Delete = ({
   id,
@@ -935,55 +897,71 @@ export const Delete = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px]">
-      <DialogHeader>
-        <DialogTitle>Are you sure? {code}</DialogTitle>
-        <DialogDescription>
-          This will be stored as deleted, this order can be retrieved by Admin.
-        </DialogDescription>
-      </DialogHeader>
-
-      {ErrorAlert}
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button variant="destructive" loading={loading} onClick={handleDelete}>
+    <>
+      <DialogTitle>Are you sure? {code}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            This will be stored as deleted, this order can be retrieved by Admin.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleDelete}
+        >
           Delete
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Delete.isMui = true;
 
 export const Erase = ({ id, submitFn, closeModal }) => {
-  const { run, loading, ErrorAlert } = useAsync(useAsync(submitFn));
+  const { run, loading, ErrorAlert } = useAsync(submitFn);
   const handleErase = async () => {
     await run(id);
     closeModal();
   };
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>Are you sure?</DialogTitle>
-        <DialogDescription>
-          <strong>Note:</strong> This operation is a permanent delete. All data
-          related to this order will be lost.
-        </DialogDescription>
-      </DialogHeader>
-      {ErrorAlert}
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button onClick={handleErase} loading={loading} variant="destructive">
+    <>
+      <DialogTitle>Are you sure?</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            <strong>Note:</strong> This operation is a permanent delete. All data related to this
+            order will be lost.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleErase}
+        >
           Delete Permanently
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Erase.isMui = true;
 
 export const Retrieve = ({ id, submitFn, closeModal }) => {
   const { run, loading, ErrorAlert } = useAsync(submitFn);
@@ -992,26 +970,34 @@ export const Retrieve = ({ id, submitFn, closeModal }) => {
     closeModal();
   };
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>Are you sure?</DialogTitle>
-        <DialogDescription>
-          <strong>Note:</strong> This will restore the order and all related
-          data.
-        </DialogDescription>
-      </DialogHeader>
-      {ErrorAlert}
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button onClick={handleRetrieve} loading={loading} variant="default">
+    <>
+      <DialogTitle>Are you sure?</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            <strong>Note:</strong> This will restore the order and all related data.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="primary"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleRetrieve}
+        >
           Retrieve
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Retrieve.isMui = true;
 
 const ApprovalForm = ({
   title,
@@ -1022,153 +1008,142 @@ const ApprovalForm = ({
 }) => {
   const form = useForm({
     resolver: zodResolver(approvalSchema),
-    defaultValues: { status: "approved", remarks: "", verifyProofs: true },
+    defaultValues: { status: 'approved', remarks: '', verifyProofs: true },
   });
 
-  const { run, loading, ErrorAlert, clearError } = useAsync((data) =>
-    submitFn(id, data),
-  );
+  const { run, loading, ErrorAlert, clearError } = useAsync((data) => submitFn(id, data));
   useClearError(form, clearError);
   const onSubmit = useSubmit({ run, form, onSuccess: closeModal });
 
   return (
-    <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>
-          Review proof documents & submit approval decision
-        </DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        {title}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Review proof documents &amp; submit approval decision
+        </Typography>
+      </DialogTitle>
 
-      {order?.proofs && order.proofs.length > 0 && (
-        <div className="rounded-md border p-3 bg-muted/20 space-y-2">
-          <span className="text-xs font-semibold text-foreground block">
-            Attached Proof Documents & Signatures ({order.proofs.length})
-          </span>
-          <div className="space-y-2">
-            {order.proofs.map((p, idx) => {
-              const displayName =
-                p.filename ||
-                (p.proof.startsWith("data:")
-                  ? `Proof Document #${idx + 1}`
-                  : p.proof.split("/").pop());
-              const isImage =
-                p.mimetype?.startsWith("image") ||
-                p.proof.startsWith("data:image");
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5}>
+            {order?.proofs && order.proofs.length > 0 && (
+              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                <Typography variant="caption" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+                  Attached Proof Documents &amp; Signatures ({order.proofs.length})
+                </Typography>
+                <Stack spacing={1}>
+                  {order.proofs.map((p, idx) => {
+                    const displayName =
+                      p.filename ||
+                      (p.proof.startsWith('data:')
+                        ? `Proof Document #${idx + 1}`
+                        : p.proof.split('/').pop());
+                    const isImage =
+                      p.mimetype?.startsWith('image') || p.proof.startsWith('data:image');
 
-              return (
-                <div
-                  key={idx}
-                  className="flex flex-col gap-1.5 bg-background p-2 rounded border text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <button
+                    return (
+                      <Paper key={idx} variant="outlined" sx={{ p: 1 }}>
+                        <Button
+                          variant="text"
+                          size="small"
+                          startIcon={<DescriptionOutlinedIcon fontSize="small" />}
+                          onClick={() => openProofWindow(p.proof, isImage)}
+                          sx={{ textTransform: 'none' }}
+                        >
+                          {displayName}
+                        </Button>
+                        {isImage && (
+                          <Box
+                            component="img"
+                            src={p.proof}
+                            alt={displayName}
+                            sx={{ maxHeight: 112, objectFit: 'contain', borderRadius: 1, mt: 0.5 }}
+                          />
+                        )}
+                      </Paper>
+                    );
+                  })}
+                </Stack>
+              </Paper>
+            )}
+
+            <Controller
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+                    Decision
+                  </Typography>
+                  <Stack direction="row" spacing={1}>
+                    <Button
                       type="button"
-                      onClick={() => {
-                        if (!p?.proof) return;
-                        const win = window.open();
-                        if (win) {
-                          if (isImage) {
-                            win.document.write(
-                              `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${p.proof}" style="max-width:100%;max-height:100vh;" /></body>`
-                            );
-                          } else {
-                            win.document.write(
-                              `<body style="margin:0;"><iframe src="${p.proof}" frameborder="0" style="width:100vw;height:100vh;"></iframe></body>`
-                            );
-                          }
-                        }
-                      }}
-                      className="text-blue-600 dark:text-blue-400 underline hover:text-blue-800 font-medium truncate max-w-full text-left"
+                      variant={field.value === 'approved' ? 'contained' : 'outlined'}
+                      color="primary"
+                      onClick={() => field.onChange('approved')}
                     >
-                      📄 {displayName}
-                    </button>
-                  </div>
-                  {isImage && (
-                    <div className="mt-1 max-w-full overflow-hidden rounded border bg-muted/20 p-1">
-                      <img
-                        src={p.proof}
-                        alt={displayName}
-                        className="max-h-28 rounded object-contain"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                      Approve
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={field.value === 'rejected' ? 'contained' : 'outlined'}
+                      color="error"
+                      onClick={() => field.onChange('rejected')}
+                    >
+                      Reject
+                    </Button>
+                  </Stack>
+                </Box>
+              )}
+            />
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <FormField
-            control={form.control}
-            name="status"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Decision</FormLabel>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant={field.value === "approved" ? "default" : "outline"}
-                    onClick={() => field.onChange("approved")}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      field.value === "rejected" ? "destructive" : "outline"
-                    }
-                    onClick={() => field.onChange("rejected")}
-                  >
-                    Reject
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <Controller
+              control={form.control}
+              name="remarks"
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  multiline
+                  minRows={3}
+                  label="Remarks"
+                  placeholder="Optional remarks"
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
 
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
 
-
-          <FormField
-            control={form.control}
-            name="remarks"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Remarks</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Optional remarks" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Submitting..">
-              Submit Approval
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Submitting..' : 'Submit Approval'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
 
 export const BranchAdminApproval = (props) => (
   <ApprovalForm title="Branch Admin Approval" {...props} />
 );
+BranchAdminApproval.isMui = true;
 
 export const SuperAdminApproval = (props) => (
   <ApprovalForm title="Super Admin Approval" {...props} />
 );
+SuperAdminApproval.isMui = true;
