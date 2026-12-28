@@ -14,7 +14,7 @@ export class InventoryPage {
   }
 
   async goto() {
-    await this.page.goto('/shop_admin/inventory');
+    await this.page.goto('/staff/inventory');
   }
 
   async openCreateModal() {

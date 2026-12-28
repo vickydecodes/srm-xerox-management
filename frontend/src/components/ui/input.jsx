@@ -1,22 +1,94 @@
-import * as React from "react"
+import * as React from 'react';
+import OutlinedInput from '@mui/material/OutlinedInput';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
-
-function Input({ className, type, ...props }) {
+const Input = React.forwardRef(function Input(
+  {
+    className,
+    type,
+    id,
+    name,
+    placeholder,
+    value,
+    defaultValue,
+    onChange,
+    onBlur,
+    onFocus,
+    onKeyDown,
+    disabled,
+    required,
+    readOnly,
+    autoComplete,
+    autoFocus,
+    min,
+    max,
+    step,
+    accept,
+    multiple,
+    pattern,
+    maxLength,
+    minLength,
+    inputMode,
+    sx,
+    slotProps,
+    ...props
+  },
+  ref
+) {
   return (
-    <input
-      type={type}
-      placeholder={props.placeholder}
+    <OutlinedInput
       data-slot="input"
+      size="small"
+      fullWidth
+      type={type}
+      placeholder={placeholder}
+      value={value}
+      defaultValue={defaultValue}
+      onChange={onChange}
+      onBlur={onBlur}
+      onFocus={onFocus}
+      onKeyDown={onKeyDown}
+      disabled={disabled}
+      required={required}
+      readOnly={readOnly}
+      autoComplete={autoComplete}
+      autoFocus={autoFocus}
+      inputRef={ref}
       className={cn(
-        "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+        'h-9 w-full min-w-0 rounded-md text-base md:text-sm',
         className
       )}
+      slotProps={{
+        ...slotProps,
+        input: {
+          id,
+          name,
+          min,
+          max,
+          step,
+          accept,
+          multiple,
+          pattern,
+          maxLength,
+          minLength,
+          inputMode,
+          ...slotProps?.input,
+        },
+      }}
+      sx={{
+        height: 36,
+        borderRadius: 1.5,
+        backgroundColor: 'transparent',
+        '& .MuiOutlinedInput-input': {
+          py: '6px',
+          px: '12px',
+          fontSize: '0.875rem',
+        },
+        ...sx,
+      }}
       {...props}
     />
-  )
-}
+  );
+});
 
-export { Input }
+export { Input };

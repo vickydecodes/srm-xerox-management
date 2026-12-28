@@ -1,16 +1,17 @@
-import { LoaderIcon } from "lucide-react"
+import CircularProgress from '@mui/material/CircularProgress';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
-
-function Spinner({ className, ...props }) {
+function Spinner({ className, size = 16, ...props }) {
   return (
-    <LoaderIcon
+    <CircularProgress
       role="status"
       aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
+      size={size}
+      color="inherit"
+      className={cn('shrink-0', className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Spinner }
+export { Spinner };

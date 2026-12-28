@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
+import MuiButton from '@mui/material/Button';
+import MuiIconButton from '@mui/material/IconButton';
 import { cn } from '@/lib/utils';
 import { Spinner } from './spinner';
 
@@ -32,32 +34,110 @@ const buttonVariants = cva(
   }
 );
 
-function Button({
-  className,
-  variant,
-  size,
-  loading = false,
-  loadingText = 'Please Wait',
-  disabled,
-  children,
-  asChild = false,
-  ...props
-}) {
-  const Comp = asChild ? Slot : 'button';
+const muiVariantMap = {
+  default: { variant: 'contained', color: 'primary' },
+  destructive: { variant: 'contained', color: 'error' },
+  outline: { variant: 'outlined', color: 'inherit' },
+  secondary: { variant: 'contained', color: 'secondary' },
+  ghost: { variant: 'text', color: 'inherit' },
+  link: { variant: 'text', color: 'primary' },
+};
+
+const muiSizeMap = {
+  default: 'medium',
+  sm: 'small',
+  lg: 'large',
+};
+
+const Button = React.forwardRef(function Button(
+  {
+    className,
+    variant = 'default',
+    size = 'default',
+    loading = false,
+    loadingText = 'Please Wait',
+    disabled,
+    children,
+    asChild = false,
+    sx,
+    ...props
+  },
+  ref
+) {
+  if (asChild) {
+    return (
+      <Slot
+        ref={ref}
+        data-slot="button"
+        className={cn(buttonVariants({ variant, size, className }))}
+        disabled={loading || disabled}
+        {...props}
+      >
+        {children}
+      </Slot>
+    );
+  }
+
+  const mapped = muiVariantMap[variant] || muiVariantMap.default;
+
+  if (size === 'icon') {
+    return (
+      <MuiIconButton
+        ref={ref}
+        data-slot="button"
+        size="small"
+        color={mapped.color}
+        disabled={loading || disabled}
+        className={cn(
+          'shrink-0',
+          variant === 'outline' && 'border border-input',
+          className
+        )}
+        sx={{
+          width: 36,
+          height: 36,
+          borderRadius: 1.5,
+          ...sx,
+        }}
+        {...props}
+      >
+        {loading ? <Spinner /> : children}
+      </MuiIconButton>
+    );
+  }
 
   return (
-    <Comp
+    <MuiButton
+      ref={ref}
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      variant={mapped.variant}
+      color={mapped.color}
+      size={muiSizeMap[size] || 'medium'}
       disabled={loading || disabled}
+      disableElevation={variant === 'outline' || variant === 'ghost' || variant === 'link'}
+      className={cn(
+        variant === 'link' && 'underline-offset-4 hover:underline',
+        className
+      )}
+      sx={{
+        gap: 1,
+        textTransform: 'none',
+        fontWeight: 500,
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        height: size === 'sm' ? 32 : size === 'lg' ? 40 : 36,
+        ...(variant === 'outline' && {
+          borderColor: 'divider',
+          color: 'text.primary',
+        }),
+        ...sx,
+      }}
       {...props}
     >
       {loading && <Spinner />}
-
       {loading ? loadingText ?? children : children}
-    </Comp>
+    </MuiButton>
   );
-}
-
+});
 
 export { Button, buttonVariants };

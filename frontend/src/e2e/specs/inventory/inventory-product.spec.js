@@ -8,7 +8,7 @@ import {
 
 test.describe('Inventory & Stock Management', () => {
   test.beforeEach(async ({ page, loginAs, inventoryPage }) => {
-    await loginAs('shop_admin');
+    await loginAs('staff');
     await mockCrudList(page, 'inventory-products', mockInventoryItems);
     await mockCrudList(page, 'products', mockProducts);
     await inventoryPage.goto();
