@@ -1,61 +1,75 @@
-"use client"
+import * as React from 'react';
+import MuiTooltip from '@mui/material/Tooltip';
+import { cn } from '@/lib/utils';
 
-import * as React from "react"
-import * as TooltipPrimitive from "@radix-ui/react-tooltip"
+const TooltipContext = React.createContext({
+  title: null,
+  setTitle: () => {},
+  open: undefined,
+  setOpen: () => {},
+});
 
-import { cn } from "@/lib/utils"
-
-function TooltipProvider({
-  delayDuration = 0,
-  ...props
-}) {
-  return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
-  )
+function TooltipProvider({ children }) {
+  return <>{children}</>;
 }
 
-function Tooltip({
-  ...props
-}) {
+function Tooltip({ open: controlledOpen, defaultOpen = false, onOpenChange, children }) {
+  const [title, setTitle] = React.useState(null);
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+
+  const setOpen = React.useCallback(
+    (next) => {
+      if (!isControlled) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange]
+  );
+
   return (
-    <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-    </TooltipProvider>
-  )
+    <TooltipContext.Provider value={{ title, setTitle, open: isControlled ? open : undefined, setOpen }}>
+      {children}
+    </TooltipContext.Provider>
+  );
 }
 
-function TooltipTrigger({
-  ...props
-}) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+function TooltipTrigger({ asChild = false, children, ...props }) {
+  const { title, open, setOpen } = React.useContext(TooltipContext);
+
+  const trigger = asChild && React.isValidElement(children)
+    ? React.cloneElement(children, props)
+    : <span data-slot="tooltip-trigger" {...props}>{children}</span>;
+
+  if (!title) return trigger;
+
+  return (
+    <MuiTooltip
+      title={title}
+      arrow
+      placement="top"
+      open={open}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+    >
+      {trigger}
+    </MuiTooltip>
+  );
 }
 
-function TooltipContent({
-  className,
-  sideOffset = 0,
-  children,
-  ...props
-}) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "bg-primary text-primary-foreground animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs text-balance",
-          className
-        )}
-        {...props}
-      >
+function TooltipContent({ className, children }) {
+  const { setTitle } = React.useContext(TooltipContext);
+
+  React.useEffect(() => {
+    setTitle(
+      <span data-slot="tooltip-content" className={cn('text-xs', className)}>
         {children}
-        <TooltipPrimitive.Arrow className="bg-primary fill-primary z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px]" />
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
-  )
+      </span>
+    );
+    return () => setTitle(null);
+  }, [children, className, setTitle]);
+
+  return null;
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

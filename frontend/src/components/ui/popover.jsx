@@ -1,46 +1,103 @@
-import * as React from "react"
-import * as PopoverPrimitive from "@radix-ui/react-popover"
+import * as React from 'react';
+import MuiPopover from '@mui/material/Popover';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
+const PopoverContext = React.createContext({
+  open: false,
+  anchorEl: null,
+  setOpen: () => {},
+  setAnchorEl: () => {},
+});
 
-function Popover({
-  ...props
-}) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
-}
+function Popover({ open: controlledOpen, defaultOpen = false, onOpenChange, children }) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const [anchorEl, setAnchorEl] = React.useState(null);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
-function PopoverTrigger({
-  ...props
-}) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
-}
+  const setOpen = React.useCallback(
+    (next) => {
+      if (!isControlled) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange]
+  );
 
-function PopoverContent({
-  className,
-  align = "center",
-  sideOffset = 4,
-  ...props
-}) {
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border p-4 shadow-md outline-hidden",
-          className
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
-  )
+    <PopoverContext.Provider value={{ open, anchorEl, setOpen, setAnchorEl }}>
+      {children}
+    </PopoverContext.Provider>
+  );
 }
 
-function PopoverAnchor({
-  ...props
-}) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
+function PopoverTrigger({ asChild = false, children, onClick, ...props }) {
+  const { open, setOpen, setAnchorEl } = React.useContext(PopoverContext);
+
+  const handleClick = (e) => {
+    setAnchorEl(e.currentTarget);
+    onClick?.(e);
+    setOpen(!open);
+  };
+
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      'aria-expanded': open,
+      'aria-haspopup': 'dialog',
+      'data-slot': 'popover-trigger',
+      'data-state': open ? 'open' : 'closed',
+      onClick: (e) => {
+        children.props.onClick?.(e);
+        handleClick(e);
+      },
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      data-slot="popover-trigger"
+      data-state={open ? 'open' : 'closed'}
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      onClick={handleClick}
+      {...props}
+    >
+      {children}
+    </button>
+  );
 }
 
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }
+function PopoverContent({ className, align = 'center', sideOffset = 4, children, ...props }) {
+  const { open, anchorEl, setOpen } = React.useContext(PopoverContext);
+  const horizontal = align === 'start' ? 'left' : align === 'end' ? 'right' : 'center';
+
+  return (
+    <MuiPopover
+      open={Boolean(open && anchorEl)}
+      anchorEl={anchorEl}
+      onClose={() => setOpen(false)}
+      anchorOrigin={{ vertical: 'bottom', horizontal }}
+      transformOrigin={{ vertical: 'top', horizontal }}
+      slotProps={{
+        paper: {
+          'data-slot': 'popover-content',
+          className: cn('p-4 mt-1', className),
+          sx: {
+            mt: `${sideOffset}px`,
+            minWidth: 220,
+          },
+          ...props,
+        },
+      }}
+    >
+      {children}
+    </MuiPopover>
+  );
+}
+
+function PopoverAnchor({ children }) {
+  return <>{children}</>;
+}
+
+export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };

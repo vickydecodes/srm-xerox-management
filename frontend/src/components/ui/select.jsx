@@ -1,170 +1,222 @@
-import * as React from "react"
-import * as SelectPrimitive from "@radix-ui/react-select"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+import * as React from 'react';
+import MuiMenu from '@mui/material/Menu';
+import MuiMenuItem from '@mui/material/MenuItem';
+import Divider from '@mui/material/Divider';
+import ListSubheader from '@mui/material/ListSubheader';
+import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-import { cn } from "@/lib/utils"
+const SelectContext = React.createContext({
+  open: false,
+  anchorEl: null,
+  value: undefined,
+  onValueChange: () => {},
+  setOpen: () => {},
+  setAnchorEl: () => {},
+  labels: new Map(),
+  registerLabel: () => {},
+});
 
 function Select({
-  ...props
-}) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
-}
-
-function SelectGroup({
-  ...props
-}) {
-  return <SelectPrimitive.Group data-slot="select-group" {...props} />
-}
-
-function SelectValue({
-  ...props
-}) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />
-}
-
-function SelectTrigger({
-  className,
-  size = "default",
+  value: controlledValue,
+  defaultValue,
+  onValueChange,
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  disabled,
   children,
-  ...props
 }) {
+  const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue);
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const [anchorEl, setAnchorEl] = React.useState(null);
+  const labelsRef = React.useRef(new Map());
+  const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+
+  const isControlledVal = controlledValue !== undefined;
+  const value = isControlledVal ? controlledValue : uncontrolledValue;
+  const isControlledOpen = controlledOpen !== undefined;
+  const open = isControlledOpen ? controlledOpen : uncontrolledOpen;
+
+  const handleValueChange = React.useCallback(
+    (next) => {
+      if (!isControlledVal) setUncontrolledValue(next);
+      onValueChange?.(next);
+    },
+    [isControlledVal, onValueChange]
+  );
+
+  const setOpen = React.useCallback(
+    (next) => {
+      if (!isControlledOpen) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlledOpen, onOpenChange]
+  );
+
+  const registerLabel = React.useCallback((val, label) => {
+    const key = String(val);
+    if (labelsRef.current.get(key) !== label) {
+      labelsRef.current.set(key, label);
+      forceUpdate();
+    }
+  }, []);
+
+  const contextValue = React.useMemo(
+    () => ({
+      open,
+      anchorEl,
+      value,
+      disabled,
+      onValueChange: handleValueChange,
+      setOpen,
+      setAnchorEl,
+      labels: labelsRef.current,
+      registerLabel,
+    }),
+    [open, anchorEl, value, disabled, handleValueChange, setOpen, registerLabel]
+  );
+
   return (
-    <SelectPrimitive.Trigger
+    <SelectContext.Provider value={contextValue}>
+      {children}
+    </SelectContext.Provider>
+  );
+}
+
+function SelectGroup({ children }) {
+  return <>{children}</>;
+}
+
+function SelectValue({ placeholder, children }) {
+  const { value, labels } = React.useContext(SelectContext);
+  if (children) return <span data-slot="select-value">{children}</span>;
+  const hasVal = value !== undefined && value !== null && value !== '';
+  const display = hasVal ? labels.get(String(value)) ?? String(value) : placeholder;
+
+  return (
+    <span
+      data-slot="select-value"
+      className={cn(!hasVal && 'text-muted-foreground', 'truncate')}
+    >
+      {display}
+    </span>
+  );
+}
+
+const SelectTrigger = React.forwardRef(function SelectTrigger(
+  { className, size = 'default', disabled: propDisabled, children, onClick, ...props },
+  ref
+) {
+  const { open, setOpen, setAnchorEl, disabled: ctxDisabled } = React.useContext(SelectContext);
+  const isDisabled = propDisabled || ctxDisabled;
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      role="combobox"
       data-slot="select-trigger"
       data-size={size}
+      data-state={open ? 'open' : 'closed'}
+      aria-expanded={open}
+      disabled={isDisabled}
+      onClick={(e) => {
+        setAnchorEl(e.currentTarget);
+        onClick?.(e);
+        setOpen(!open);
+      }}
       className={cn(
-        "border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        'border-input bg-background text-foreground inline-flex h-9 w-fit items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm shadow-xs transition-all outline-none hover:border-primary/60 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50',
+        size === 'sm' && 'h-8 text-xs',
         className
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 opacity-50" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
-  )
+      <ChevronDownIcon className="size-4 opacity-50 shrink-0" />
+    </button>
+  );
+});
+
+function SelectContent({ className, children, ...props }) {
+  const { open, anchorEl, setOpen } = React.useContext(SelectContext);
+  const minWidth = anchorEl ? anchorEl.getBoundingClientRect().width : undefined;
+
+  return (
+    <MuiMenu
+      open={Boolean(open && anchorEl)}
+      anchorEl={anchorEl}
+      onClose={() => setOpen(false)}
+      slotProps={{
+        paper: {
+          'data-slot': 'select-content',
+          className: cn('mt-1 max-h-72 overflow-y-auto', className),
+          sx: { minWidth, mt: 0.5 },
+          ...props,
+        },
+        list: {
+          dense: true,
+          sx: { p: 0.5 },
+        },
+      }}
+    >
+      {children}
+    </MuiMenu>
+  );
 }
 
-function SelectContent({
-  className,
-  children,
-  position = "popper",
-  ...props
-}) {
+function SelectLabel({ className, children, ...props }) {
   return (
-    <SelectPrimitive.Portal>
-      <SelectPrimitive.Content
-        data-slot="select-content"
-        className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md",
-          position === "popper" &&
-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-          className
-        )}
-        position={position}
-        {...props}
-      >
-        <SelectScrollUpButton />
-        <SelectPrimitive.Viewport
-          className={cn(
-            "p-1",
-            position === "popper" &&
-              "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"
-          )}
-        >
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
-  )
-}
-
-function SelectLabel({
-  className,
-  ...props
-}) {
-  return (
-    <SelectPrimitive.Label
+    <ListSubheader
       data-slot="select-label"
-      className={cn("text-muted-foreground px-2 py-1.5 text-xs", className)}
+      className={cn('text-xs font-medium text-muted-foreground leading-7', className)}
       {...props}
-    />
-  )
+    >
+      {children}
+    </ListSubheader>
+  );
 }
 
-function SelectItem({
-  className,
-  children,
-  ...props
-}) {
+function SelectItem({ className, value, disabled, children, ...props }) {
+  const { value: selectedValue, onValueChange, setOpen, registerLabel } = React.useContext(SelectContext);
+  const isSelected = String(selectedValue) === String(value);
+
+  React.useEffect(() => {
+    if (value !== undefined && (typeof children === 'string' || typeof children === 'number')) {
+      registerLabel(value, String(children));
+    }
+  }, [value, children, registerLabel]);
+
   return (
-    <SelectPrimitive.Item
+    <MuiMenuItem
+      role="option"
       data-slot="select-item"
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
-        className
-      )}
+      selected={isSelected}
+      disabled={disabled}
+      onClick={() => {
+        onValueChange(value);
+        setOpen(false);
+      }}
+      className={cn('flex items-center justify-between gap-2 text-sm', className)}
       {...props}
     >
-      <span className="absolute right-2 flex size-3.5 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-    </SelectPrimitive.Item>
-  )
+      <span className="truncate">{children}</span>
+      {isSelected && <CheckIcon className="size-4 text-primary shrink-0" />}
+    </MuiMenuItem>
+  );
 }
 
-function SelectSeparator({
-  className,
-  ...props
-}) {
-  return (
-    <SelectPrimitive.Separator
-      data-slot="select-separator"
-      className={cn("bg-border pointer-events-none -mx-1 my-1 h-px", className)}
-      {...props}
-    />
-  )
+function SelectSeparator({ className, ...props }) {
+  return <Divider data-slot="select-separator" className={cn('my-1', className)} {...props} />;
 }
 
-function SelectScrollUpButton({
-  className,
-  ...props
-}) {
-  return (
-    <SelectPrimitive.ScrollUpButton
-      data-slot="select-scroll-up-button"
-      className={cn(
-        "flex cursor-default items-center justify-center py-1",
-        className
-      )}
-      {...props}
-    >
-      <ChevronUpIcon className="size-4" />
-    </SelectPrimitive.ScrollUpButton>
-  )
+function SelectScrollUpButton() {
+  return null;
 }
 
-function SelectScrollDownButton({
-  className,
-  ...props
-}) {
-  return (
-    <SelectPrimitive.ScrollDownButton
-      data-slot="select-scroll-down-button"
-      className={cn(
-        "flex cursor-default items-center justify-center py-1",
-        className
-      )}
-      {...props}
-    >
-      <ChevronDownIcon className="size-4" />
-    </SelectPrimitive.ScrollDownButton>
-  )
+function SelectScrollDownButton() {
+  return null;
 }
 
 export {
@@ -178,4 +230,4 @@ export {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-}
+};

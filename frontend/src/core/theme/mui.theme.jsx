@@ -290,5 +290,86 @@ export const muiTheme = createTheme({
         }),
       },
     },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 10,
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 10px 30px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)',
+        },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          borderRadius: 6,
+          padding: '7px 10px',
+          fontSize: '0.875rem',
+          transition: 'background-color 120ms ease',
+          '&:hover': {
+            backgroundColor: 'rgba(31, 78, 168, 0.07)',
+          },
+          '&.Mui-selected': {
+            backgroundColor: 'rgba(31, 78, 168, 0.1)',
+            fontWeight: 500,
+          },
+        },
+      },
+    },
+    MuiPopover: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 10,
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 12px 32px -10px rgba(15, 23, 42, 0.18)',
+        },
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          borderRadius: 6,
+          fontSize: '0.75rem',
+          padding: '5px 10px',
+          backgroundColor: '#0f172a',
+        },
+        arrow: {
+          color: '#0f172a',
+        },
+      },
+    },
+    MuiTableHead: {
+      styleOverrides: {
+        root: {
+          backgroundColor: '#f8fafc',
+        },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: {
+          borderBottom: '1px solid #e2e8f0',
+          padding: '10px 14px',
+          fontSize: '0.875rem',
+        },
+        head: {
+          color: '#475569',
+          fontWeight: 600,
+          fontSize: '0.8125rem',
+          padding: '11px 14px',
+          borderBottom: '1px solid #e2e8f0',
+        },
+      },
+    },
+    MuiTableRow: {
+      styleOverrides: {
+        root: {
+          transition: 'background-color 120ms ease',
+          '&:last-child td': {
+            borderBottom: 0,
+          },
+        },
+      },
+    },
   },
 });
