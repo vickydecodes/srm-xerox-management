@@ -1,24 +1,17 @@
-"use client";
-
-import { useEffect } from "react";
-import { useWatch } from "react-hook-form";
-import { useFilteredBy } from "@/core/hooks/useFilterBy";
+import { useEffect } from 'react';
+import { Controller, useWatch } from 'react-hook-form';
 import {
+  Checkbox,
   FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
+  FormControlLabel,
+  FormHelperText,
+  InputLabel,
+  MenuItem,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Stack,
+  TextField,
+} from '@mui/material';
+import { useFilteredBy } from '@/core/hooks/useFilterBy';
 
 export default function DepartmentAdminForm({
   form,
@@ -27,9 +20,8 @@ export default function DepartmentAdminForm({
   branches = [],
   departments = [],
 }) {
-  const fields = ["name", "email", "phone", "address"];
-
-  const selectedBranch = useWatch({ control: form.control, name: "branch" });
+  const fields = ['name', 'email', 'phone', 'address'];
+  const selectedBranch = useWatch({ control: form.control, name: 'branch' });
 
   const filteredDepartments = useFilteredBy(
     departments,
@@ -37,121 +29,133 @@ export default function DepartmentAdminForm({
     { full: false }
   );
 
-  // reset department if it no longer belongs to the newly selected branch
   useEffect(() => {
-    const currentDept = form.getValues("department");
+    const currentDept = form.getValues('department');
     if (
       currentDept &&
       !filteredDepartments.some((d) => (d._id || d.id) === currentDept)
     ) {
-      form.setValue("department", "");
+      form.setValue('department', '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBranch]);
 
   return (
-    <>
+    <Stack spacing={2}>
       {isEdit && (
-        <FormItem>
-          <FormLabel>Login ID</FormLabel>
-          <FormControl>
-            <Input value={form.getValues("login_id") ?? ""} disabled readOnly />
-          </FormControl>
-        </FormItem>
+        <TextField
+          fullWidth
+          size="small"
+          label="Login ID"
+          value={form.getValues('login_id') ?? ''}
+          disabled
+          slotProps={{ input: { readOnly: true } }}
+        />
       )}
 
-      {fields.map((field) => (
-        <FormField
-          key={field}
+      {fields.map((fieldName) => (
+        <Controller
+          key={fieldName}
           control={form.control}
-          name={field}
-          render={({ field: f }) => (
-            <FormItem>
-              <FormLabel>{field.charAt(0).toUpperCase() + field.slice(1)}</FormLabel>
-              <FormControl>
-                <Input
-                  type={field === "password" ? "password" : "text"}
-                  placeholder={`Enter ${field}`}
-                  {...f}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+          name={fieldName}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              type={fieldName === 'password' ? 'password' : 'text'}
+              label={fieldName.charAt(0).toUpperCase() + fieldName.slice(1)}
+              placeholder={`Enter ${fieldName}`}
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error?.message}
+            />
           )}
         />
       ))}
 
-      <FormField
+      <Controller
         control={form.control}
         name="branch"
-        render={({ field: f }) => (
-          <FormItem>
-            <FormLabel>Branch</FormLabel>
-            <Select onValueChange={f.onChange} value={f.value} disabled={isBranchAdmin}>
-              <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a branch" />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                {branches.map((branch) => {
-                  const bId = branch._id || branch.id;
-                  return (
-                    <SelectItem key={bId} value={bId}>
-                      {branch.name}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
+        render={({ field, fieldState }) => (
+          <FormControl
+            fullWidth
+            size="small"
+            error={Boolean(fieldState.error)}
+            disabled={isBranchAdmin}
+          >
+            <InputLabel id="da-branch-label">Branch</InputLabel>
+            <Select
+              {...field}
+              value={field.value ?? ''}
+              labelId="da-branch-label"
+              label="Branch"
+            >
+              {branches.map((branch) => {
+                const bId = branch._id || branch.id;
+                return (
+                  <MenuItem key={bId} value={bId}>
+                    {branch.name}
+                  </MenuItem>
+                );
+              })}
             </Select>
-            <FormMessage />
-          </FormItem>
+            {fieldState.error?.message && (
+              <FormHelperText>{fieldState.error.message}</FormHelperText>
+            )}
+          </FormControl>
         )}
       />
 
-      <FormField
+      <Controller
         control={form.control}
         name="department"
-        render={({ field: f }) => (
-          <FormItem>
-            <FormLabel>Department</FormLabel>
-            <Select onValueChange={f.onChange} value={f.value} disabled={!selectedBranch}>
-              <FormControl>
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={selectedBranch ? "Select a department" : "Select a branch first"}
-                  />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                {filteredDepartments.map((dept) => {
-                  const dId = dept._id || dept.id;
-                  return (
-                    <SelectItem key={dId} value={dId}>
-                      {dept.name}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
+        render={({ field, fieldState }) => (
+          <FormControl
+            fullWidth
+            size="small"
+            error={Boolean(fieldState.error)}
+            disabled={!selectedBranch}
+          >
+            <InputLabel id="da-department-label">Department</InputLabel>
+            <Select
+              {...field}
+              value={field.value ?? ''}
+              labelId="da-department-label"
+              label="Department"
+            >
+              {filteredDepartments.map((dept) => {
+                const dId = dept._id || dept.id;
+                return (
+                  <MenuItem key={dId} value={dId}>
+                    {dept.name}
+                  </MenuItem>
+                );
+              })}
             </Select>
-            <FormMessage />
-          </FormItem>
+            {fieldState.error?.message ? (
+              <FormHelperText>{fieldState.error.message}</FormHelperText>
+            ) : !selectedBranch ? (
+              <FormHelperText>Select a branch first</FormHelperText>
+            ) : null}
+          </FormControl>
         )}
       />
 
-      <FormField
+      <Controller
         control={form.control}
         name="active"
-        render={({ field: f }) => (
-          <FormItem className="flex items-center gap-2">
-            <FormControl>
-              <Checkbox checked={f.value} onCheckedChange={f.onChange} />
-            </FormControl>
-            <FormLabel className="!mt-0">Active</FormLabel>
-            <FormMessage />
-          </FormItem>
+        render={({ field }) => (
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={Boolean(field.value)}
+                onChange={(e) => field.onChange(e.target.checked)}
+              />
+            }
+            label="Active"
+          />
         )}
       />
-    </>
+    </Stack>
   );
 }

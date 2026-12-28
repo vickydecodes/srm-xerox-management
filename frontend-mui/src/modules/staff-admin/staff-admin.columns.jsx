@@ -1,14 +1,6 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { MoreHorizontal } from "lucide-react"
-import { Hint } from "@/core/utils/tooltip.util"
+import { Chip } from '@mui/material';
+import { RowActionsMenu } from '@/components/common/RowActionsMenu';
+import { Hint } from '@/core/utils/tooltip.util';
 
 export const useStaffColumns = (staffs) => {
   return [
@@ -35,11 +27,17 @@ export const useStaffColumns = (staffs) => {
     {
       accessorKey: 'active',
       header: () => Hint('Status', 'Whether this account is active'),
-      cell: ({ row }) => (
-        <Badge variant={row.getValue('active') ? 'default' : 'outline'}>
-          {row.getValue('active') ? 'Active' : 'Inactive'}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const isActive = Boolean(row.getValue('active'));
+        return (
+          <Chip
+            size="small"
+            label={isActive ? 'Active' : 'Inactive'}
+            color={isActive ? 'primary' : 'default'}
+            variant={isActive ? 'filled' : 'outlined'}
+          />
+        );
+      },
     },
     {
       accessorKey: 'actions',
@@ -49,59 +47,50 @@ export const useStaffColumns = (staffs) => {
         const isDeleted = Boolean(staff?.deleted || staff?.deletedAt);
 
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => staffs.openView(staff)}>
-                View
-              </DropdownMenuItem>
-
-              {!isDeleted && (
-                <>
-                  <DropdownMenuItem onClick={() => staffs.openEdit(staff)}>
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => staffs.openResetPassword(staff)}>
-                    Reset Password
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => staffs.openActiveStatus(staff._id, staff.active)}
-                  >
-                    {staff.active ? 'Deactivate' : 'Activate'}
-                  </DropdownMenuItem>
-                </>
-              )}
-
-              <DropdownMenuSeparator />
-
-              {isDeleted ? (
-                <>
-                  <DropdownMenuItem onClick={() => staffs.openRetrieve(staff._id)}>
-                    Retrieve
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => staffs.openErase(staff._id)}
-                  >
-                    Erase Permanently
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => staffs.openDelete(staff)}
-                >
-                  Delete
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )
-      }
-    }
-  ]
-}
+          <RowActionsMenu
+            items={[
+              {
+                label: 'View',
+                onClick: () => staffs.openView(staff),
+              },
+              {
+                label: 'Edit',
+                hidden: isDeleted,
+                onClick: () => staffs.openEdit(staff),
+              },
+              {
+                label: 'Reset Password',
+                hidden: isDeleted,
+                onClick: () => staffs.openResetPassword(staff),
+              },
+              {
+                label: staff.active ? 'Deactivate' : 'Activate',
+                hidden: isDeleted,
+                onClick: () => staffs.openActiveStatus(staff._id, staff.active),
+              },
+              {
+                label: 'Retrieve',
+                dividerBefore: true,
+                hidden: !isDeleted,
+                onClick: () => staffs.openRetrieve(staff._id),
+              },
+              {
+                label: 'Erase Permanently',
+                color: 'error',
+                hidden: !isDeleted,
+                onClick: () => staffs.openErase(staff._id),
+              },
+              {
+                label: 'Delete',
+                color: 'error',
+                dividerBefore: true,
+                hidden: isDeleted,
+                onClick: () => staffs.openDelete(staff),
+              },
+            ]}
+          />
+        );
+      },
+    },
+  ];
+};

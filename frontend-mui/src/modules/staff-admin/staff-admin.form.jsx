@@ -1,63 +1,57 @@
-"use client";
-
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Controller } from 'react-hook-form';
+import { Checkbox, FormControlLabel, Stack, TextField } from '@mui/material';
 
 export default function StaffForm({ form, isEdit = false }) {
-  const fields = ["name", "email", "phone", "address"];
+  const fields = ['name', 'email', 'phone', 'address'];
 
   return (
-    <>
+    <Stack spacing={2}>
       {isEdit && (
-        <FormItem>
-          <FormLabel>Login ID</FormLabel>
-          <FormControl>
-            <Input value={form.getValues("login_id") ?? ""} disabled readOnly />
-          </FormControl>
-        </FormItem>
+        <TextField
+          fullWidth
+          size="small"
+          label="Login ID"
+          value={form.getValues('login_id') ?? ''}
+          disabled
+          slotProps={{ input: { readOnly: true } }}
+        />
       )}
 
-      {fields.map((field) => (
-        <FormField
-          key={field}
+      {fields.map((fieldName) => (
+        <Controller
+          key={fieldName}
           control={form.control}
-          name={field}
-          render={({ field: f }) => (
-            <FormItem>
-              <FormLabel>{field.charAt(0).toUpperCase() + field.slice(1)}</FormLabel>
-              <FormControl>
-                <Input
-                  type={field === "password" ? "password" : "text"}
-                  placeholder={`Enter ${field}`}
-                  {...f}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+          name={fieldName}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              type={fieldName === 'password' ? 'password' : 'text'}
+              label={fieldName.charAt(0).toUpperCase() + fieldName.slice(1)}
+              placeholder={`Enter ${fieldName}`}
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error?.message}
+            />
           )}
         />
       ))}
 
-      <FormField
+      <Controller
         control={form.control}
         name="active"
-        render={({ field: f }) => (
-          <FormItem className="flex items-center gap-2">
-            <FormControl>
-              <Checkbox checked={f.value} onCheckedChange={f.onChange} />
-            </FormControl>
-            <FormLabel className="!mt-0">Active</FormLabel>
-            <FormMessage />
-          </FormItem>
+        render={({ field }) => (
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={Boolean(field.value)}
+                onChange={(e) => field.onChange(e.target.checked)}
+              />
+            }
+            label="Active"
+          />
         )}
       />
-    </>
+    </Stack>
   );
 }

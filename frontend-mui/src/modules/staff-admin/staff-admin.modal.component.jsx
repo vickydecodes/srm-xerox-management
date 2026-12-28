@@ -1,74 +1,84 @@
-import { Button } from "@/components/ui/button";
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  DialogClose,
+  Button,
+  Chip,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import {FormField,FormLabel,FormMessage,FormControl,FormItem} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { staffCreateSchema, staffEditSchema,resetPasswordSchema } from "./staff-admin.schema";
-import StaffForm from "./staff-admin.form";
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import {
+  staffCreateSchema,
+  staffEditSchema,
+  resetPasswordSchema,
+} from './staff-admin.schema';
+import StaffForm from './staff-admin.form';
 
-export const View = ({ staff } = {}) => (
-  <DialogContent className="w-xl">
-    <DialogHeader>
-      <DialogTitle className="flex items-center gap-2">
-        {staff?.name}
-        <Badge variant={staff?.active ? "default" : "secondary"}>
-          {staff?.active ? "Active" : "Inactive"}
-        </Badge>
-      </DialogTitle>
-      <DialogDescription>Login ID: {staff?.login_id || "-"}</DialogDescription>
-    </DialogHeader>
+export const View = ({ staff, closeModal } = {}) => (
+  <>
+    <DialogTitle>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <span>{staff?.name}</span>
+        <Chip
+          size="small"
+          label={staff?.active ? 'Active' : 'Inactive'}
+          color={staff?.active ? 'primary' : 'default'}
+        />
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        Login ID: {staff?.login_id || '-'}
+      </Typography>
+    </DialogTitle>
 
-    <div className="grid gap-3 text-sm">
-      <div className="rounded-md border p-3">
-        <span className="text-muted-foreground block">Email</span>
-        <span>{staff?.email || "-"}</span>
-      </div>
-      <div className="rounded-md border p-3">
-        <span className="text-muted-foreground block">Phone</span>
-        <span>{staff?.phone || "-"}</span>
-      </div>
-      <div className="rounded-md border p-3">
-        <span className="text-muted-foreground block">Address</span>
-        <span>{staff?.address || "-"}</span>
-      </div>
-    </div>
+    <DialogContent dividers>
+      <Stack spacing={1.5}>
+        {[
+          { label: 'Email', value: staff?.email },
+          { label: 'Phone', value: staff?.phone },
+          { label: 'Address', value: staff?.address },
+        ].map((item) => (
+          <Paper key={item.label} variant="outlined" sx={{ p: 1.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {item.label}
+            </Typography>
+            <Typography variant="body2">{item.value || '-'}</Typography>
+          </Paper>
+        ))}
+      </Stack>
+    </DialogContent>
 
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Close</Button>
-      </DialogClose>
-    </DialogFooter>
-  </DialogContent>
+    <DialogActions sx={{ px: 3, py: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Close
+      </Button>
+    </DialogActions>
+  </>
 );
+View.isMui = true;
 
 export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   const form = useForm({
     resolver: zodResolver(staffCreateSchema),
     defaultValues: {
-      name: "",
-      email: "",
-      phone: "",
-      address: "",
-      password: "",
+      name: '',
+      email: '',
+      phone: '',
+      address: '',
+      password: '',
       active: true,
     },
   });
 
   const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -78,32 +88,40 @@ export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   });
 
   return (
-    <DialogContent className="w-xl max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>Create Staff</DialogTitle>
-        <DialogDescription>Enter details of the staff member</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Create Staff
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Enter details of the staff member
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <StaffForm form={form} />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving..">
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <StaffForm form={form} />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
 
 export const ResetPassword = ({
   id,
@@ -114,13 +132,13 @@ export const ResetPassword = ({
   const form = useForm({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
-      newPassword: "",
-      confirmPassword: "",
+      newPassword: '',
+      confirmPassword: '',
     },
   });
 
   const { run, loading, ErrorAlert, clearError } = useAsync((data) =>
-    submitFn(id, data.newPassword),
+    submitFn(id, data.newPassword)
   );
 
   useClearError(form, clearError);
@@ -132,67 +150,74 @@ export const ResetPassword = ({
   });
 
   return (
-    <DialogContent className="sm:max-w-[425px]">
-      <DialogHeader>
-        <DialogTitle>Reset Password</DialogTitle>
-        <DialogDescription>Set a new password for {name}</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Reset Password
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Set a new password for {name}
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <FormField
-            control={form.control}
-            name="newPassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>New Password</FormLabel>
-                <FormControl>
-                  <Input
-                    type="password"
-                    placeholder="Enter new password"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Controller
+              control={form.control}
+              name="newPassword"
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  type="password"
+                  label="New Password"
+                  placeholder="Enter new password"
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
 
-          <FormField
-            control={form.control}
-            name="confirmPassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Confirm Password</FormLabel>
-                <FormControl>
-                  <Input
-                    type="password"
-                    placeholder="Re-enter new password"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <Controller
+              control={form.control}
+              name="confirmPassword"
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  type="password"
+                  label="Confirm Password"
+                  placeholder="Re-enter new password"
+                  error={Boolean(fieldState.error)}
+                  helperText={fieldState.error?.message}
+                />
+              )}
+            />
 
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Resetting..">
-              Reset Password
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Resetting..' : 'Reset Password'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+ResetPassword.isMui = true;
+ResetPassword.maxWidth = 'xs';
 
 export const Edit = ({
   staff,
@@ -202,17 +227,16 @@ export const Edit = ({
   const form = useForm({
     resolver: zodResolver(staffEditSchema),
     defaultValues: {
-      login_id: staff?.login_id || "",
-      name: staff?.name || "",
-      email: staff?.email || "",
-      phone: staff?.phone || "",
-      address: staff?.address || "",
+      login_id: staff?.login_id || '',
+      name: staff?.name || '',
+      email: staff?.email || '',
+      phone: staff?.phone || '',
+      address: staff?.address || '',
       active: staff?.active ?? true,
     },
   });
 
   const { run, loading, ErrorAlert, clearError } = useAsync(submitFn);
-
   useClearError(form, clearError);
 
   const onSubmit = useSubmit({
@@ -222,32 +246,40 @@ export const Edit = ({
   });
 
   return (
-    <DialogContent className="w-xl max-h-[85vh] overflow-y-auto">
-      <DialogHeader>
-        <DialogTitle>Edit Staff</DialogTitle>
-        <DialogDescription>Update details of {staff?.name}</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Edit Staff
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Update details of {staff?.name}
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form
-          className="grid gap-4 py-2"
-          onSubmit={form.handleSubmit(onSubmit)}
-        >
-          <StaffForm form={form} isEdit />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving..">
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <StaffForm form={form} isEdit />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Edit.isMui = true;
 
 export const Delete = ({
   id,
@@ -263,28 +295,34 @@ export const Delete = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px]">
-      <DialogHeader>
-        <DialogTitle>Are you sure? {name}</DialogTitle>
-        <DialogDescription>
-          This will be stored as deleted, this staff record can be retrieved by
-          Admin.
-        </DialogDescription>
-      </DialogHeader>
-
-      {ErrorAlert}
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button variant="destructive" loading={loading} onClick={handleDelete}>
+    <>
+      <DialogTitle>Are you sure? {name}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            This will be stored as deleted, this staff record can be retrieved by Admin.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleDelete}
+        >
           Delete
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Delete.isMui = true;
 
 export const Erase = ({ id, submitFn, closeModal }) => {
   const { run, loading, ErrorAlert } = useAsync(submitFn);
@@ -295,28 +333,35 @@ export const Erase = ({ id, submitFn, closeModal }) => {
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>Are you sure?</DialogTitle>
-        <DialogDescription>
-          <strong>Note:</strong> This operation is a permanent delete. All data
-          related to this staff member will be lost.
-        </DialogDescription>
-      </DialogHeader>
-
-      {ErrorAlert}
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button onClick={handleErase} loading={loading} variant="destructive">
+    <>
+      <DialogTitle>Are you sure?</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            <strong>Note:</strong> This operation is a permanent delete. All data related to this
+            staff member will be lost.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleErase}
+        >
           Delete Permanently
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Erase.isMui = true;
 
 export const Retrieve = ({ id, submitFn, closeModal }) => {
   const { run, loading, ErrorAlert } = useAsync(submitFn);
@@ -327,28 +372,34 @@ export const Retrieve = ({ id, submitFn, closeModal }) => {
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>Are you sure?</DialogTitle>
-        <DialogDescription>
-          <strong>Note:</strong> This will restore the staff member and all
-          related data.
-        </DialogDescription>
-      </DialogHeader>
-
-      {ErrorAlert}
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button onClick={handleRetrieve} loading={loading} variant="default">
+    <>
+      <DialogTitle>Are you sure?</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2}>
+          <DialogContentText>
+            <strong>Note:</strong> This will restore the staff member and all related data.
+          </DialogContentText>
+          {ErrorAlert}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="primary"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          onClick={handleRetrieve}
+        >
           Retrieve
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+Retrieve.isMui = true;
 
 export const ActiveStatus = ({
   id,
@@ -357,7 +408,7 @@ export const ActiveStatus = ({
   closeModal,
   exported,
 }) => {
-  const actionLabel = status ? "Deactivate" : "Activate";
+  const actionLabel = status ? 'Deactivate' : 'Activate';
 
   const onConfirm = async () => {
     await submitFn(id, { active: !status });
@@ -365,36 +416,35 @@ export const ActiveStatus = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>{actionLabel} staff</DialogTitle>
-        <DialogDescription>
+    <>
+      <DialogTitle>{actionLabel} staff</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
           {status ? (
             <>
-              This will <strong>deactivate</strong> this staff member's account.
+              This will <strong>deactivate</strong> this staff member&apos;s account.
             </>
           ) : (
             <>
-              This will <strong>activate</strong> this staff member's account.
+              This will <strong>activate</strong> this staff member&apos;s account.
             </>
           )}
-        </DialogDescription>
-      </DialogHeader>
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={exported?.loading?.edit}>
-            Cancel
-          </Button>
-        </DialogClose>
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal} disabled={exported?.loading?.edit}>
+          Cancel
+        </Button>
         <Button
-          variant={status ? "destructive" : "default"}
+          variant="contained"
+          color={status ? 'error' : 'primary'}
           onClick={onConfirm}
           disabled={exported?.loading?.edit}
         >
-          {exported?.loading?.edit ? "Updating..." : actionLabel}
+          {exported?.loading?.edit ? 'Updating...' : actionLabel}
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+ActiveStatus.isMui = true;

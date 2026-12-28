@@ -1,15 +1,7 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { MoreHorizontal } from "lucide-react"
-import { Hint } from "@/core/utils/tooltip.util"
-import { safeId } from "@/core/utils/normalize-id";
+import { Chip } from '@mui/material';
+import { RowActionsMenu } from '@/components/common/RowActionsMenu';
+import { Hint } from '@/core/utils/tooltip.util';
+import { safeId } from '@/core/utils/normalize-id';
 
 export const useShopAdminColumns = (shopAdmins) => {
   return [
@@ -29,10 +21,9 @@ export const useShopAdminColumns = (shopAdmins) => {
       cell: ({ row }) => <span>{row.getValue('email')}</span>,
     },
     {
-
       accessorKey: 'shop',
       header: () => Hint('Shop', 'Shop of the shop admin'),
-      cell: ({ row }) => <span>{safeId(row.getValue('shop').name)}</span>,
+      cell: ({ row }) => <span>{safeId(row.getValue('shop')?.name)}</span>,
     },
     {
       accessorKey: 'phone',
@@ -42,11 +33,17 @@ export const useShopAdminColumns = (shopAdmins) => {
     {
       accessorKey: 'active',
       header: () => Hint('Status', 'Whether this account is active'),
-      cell: ({ row }) => (
-        <Badge variant={row.getValue('active') ? 'default' : 'outline'}>
-          {row.getValue('active') ? 'Active' : 'Inactive'}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const isActive = Boolean(row.getValue('active'));
+        return (
+          <Chip
+            size="small"
+            label={isActive ? 'Active' : 'Inactive'}
+            color={isActive ? 'primary' : 'default'}
+            variant={isActive ? 'filled' : 'outlined'}
+          />
+        );
+      },
     },
     {
       accessorKey: 'actions',
@@ -56,61 +53,50 @@ export const useShopAdminColumns = (shopAdmins) => {
         const isDeleted = Boolean(admin?.deleted || admin?.deletedAt);
 
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => shopAdmins.openView(admin)}>
-                View
-              </DropdownMenuItem>
-
-              {!isDeleted && (
-                <>
-                  <DropdownMenuItem onClick={() => shopAdmins.openEdit(admin)}>
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => shopAdmins.openResetPassword(admin)}
-                  >
-                    Reset Password
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => shopAdmins.openActiveStatus(admin._id, admin.active)}
-                  >
-                    {admin.active ? 'Deactivate' : 'Activate'}
-                  </DropdownMenuItem>
-                </>
-              )}
-
-              <DropdownMenuSeparator />
-
-              {isDeleted ? (
-                <>
-                  <DropdownMenuItem onClick={() => shopAdmins.openRetrieve(admin._id)}>
-                    Retrieve
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => shopAdmins.openErase(admin._id)}
-                  >
-                    Erase Permanently
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => shopAdmins.openDelete(admin)}
-                >
-                  Delete
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )
-      }
-    }
-  ]
-}
+          <RowActionsMenu
+            items={[
+              {
+                label: 'View',
+                onClick: () => shopAdmins.openView(admin),
+              },
+              {
+                label: 'Edit',
+                hidden: isDeleted,
+                onClick: () => shopAdmins.openEdit(admin),
+              },
+              {
+                label: 'Reset Password',
+                hidden: isDeleted,
+                onClick: () => shopAdmins.openResetPassword(admin),
+              },
+              {
+                label: admin.active ? 'Deactivate' : 'Activate',
+                hidden: isDeleted,
+                onClick: () => shopAdmins.openActiveStatus(admin._id, admin.active),
+              },
+              {
+                label: 'Retrieve',
+                dividerBefore: true,
+                hidden: !isDeleted,
+                onClick: () => shopAdmins.openRetrieve(admin._id),
+              },
+              {
+                label: 'Erase Permanently',
+                color: 'error',
+                hidden: !isDeleted,
+                onClick: () => shopAdmins.openErase(admin._id),
+              },
+              {
+                label: 'Delete',
+                color: 'error',
+                dividerBefore: true,
+                hidden: isDeleted,
+                onClick: () => shopAdmins.openDelete(admin),
+              },
+            ]}
+          />
+        );
+      },
+    },
+  ];
+};
