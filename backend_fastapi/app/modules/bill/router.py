@@ -1,12 +1,21 @@
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
 from app.core.dependencies.auth import get_current_user
+from app.core.utils.export import (
+    generate_department_report_docx_bytes,
+    generate_department_report_pdf_bytes,
+    generate_document_docx_bytes,
+    generate_document_pdf_bytes,
+)
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.bill import service
+from app.modules.setting import service as setting_service
 from app.modules.bill.schemas import (
     CreateBillSchema,
     CreditBillActionSchema,
@@ -112,6 +121,52 @@ async def get_all_bills(
     return send_paginated(result["data"], result["total"], result["page"], result["limit"])
 
 
+@router.get("/department/{dept_id}/report/pdf")
+async def download_department_bill_report_pdf(
+    dept_id: str,
+    from_date: str | None = Query(None, alias="from"),
+    to_date: str | None = Query(None, alias="to"),
+    status: str | None = Query(None),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _ensure_dept_access(db, current_user, dept_id)
+    report = await service.get_department_bill_report(
+        db, dept_id, from_date=from_date, to_date=to_date, status=status
+    )
+    settings_obj = await setting_service.get_settings(db)
+    settings = setting_service.serialize_setting(settings_obj)
+    pdf_bytes = await run_in_threadpool(generate_department_report_pdf_bytes, report, settings)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"inline; filename=department-report-{dept_id}.pdf"},
+    )
+
+
+@router.get("/department/{dept_id}/report/docx")
+async def download_department_bill_report_docx(
+    dept_id: str,
+    from_date: str | None = Query(None, alias="from"),
+    to_date: str | None = Query(None, alias="to"),
+    status: str | None = Query(None),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _ensure_dept_access(db, current_user, dept_id)
+    report = await service.get_department_bill_report(
+        db, dept_id, from_date=from_date, to_date=to_date, status=status
+    )
+    settings_obj = await setting_service.get_settings(db)
+    settings = setting_service.serialize_setting(settings_obj)
+    docx_bytes = await run_in_threadpool(generate_department_report_docx_bytes, report, settings)
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename=department-report-{dept_id}.docx"},
+    )
+
+
 @router.get("/department/{dept_id}/report")
 async def get_department_bill_report(
     dept_id: str,
@@ -137,6 +192,48 @@ async def get_bills_by_department(
     await _ensure_dept_access(db, current_user, dept_id)
     result = await service.get_bills_by_department(db, dept_id, current_user.get("role"))
     return send_paginated(result["data"], result["total"], result["page"], result["limit"])
+
+
+@router.get("/{bill_id}/pdf")
+async def download_bill_pdf(
+    bill_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    bill = await service.get_bill_by_id(db, bill_id)
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    await _ensure_bill_access(db, current_user, bill)
+    shop_id = _extract_id(bill.get("shop")) or None
+    settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
+    settings = setting_service.serialize_setting(settings_obj)
+    pdf_bytes = await run_in_threadpool(generate_document_pdf_bytes, bill, settings)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"inline; filename=bill-{bill_id}.pdf"},
+    )
+
+
+@router.get("/{bill_id}/docx")
+async def download_bill_docx(
+    bill_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    bill = await service.get_bill_by_id(db, bill_id)
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    await _ensure_bill_access(db, current_user, bill)
+    shop_id = _extract_id(bill.get("shop")) or None
+    settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
+    settings = setting_service.serialize_setting(settings_obj)
+    docx_bytes = await run_in_threadpool(generate_document_docx_bytes, bill, settings)
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename=bill-{bill_id}.docx"},
+    )
 
 
 @router.get("/{bill_id}")

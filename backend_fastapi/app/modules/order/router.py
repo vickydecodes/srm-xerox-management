@@ -2,6 +2,8 @@ import base64
 import re
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import UploadFile
@@ -9,8 +11,13 @@ from starlette.datastructures import UploadFile
 from app.config.database import get_db
 from app.config.storage import validate_upload_file
 from app.core.dependencies.auth import get_current_user
+from app.core.utils.export import (
+    generate_document_docx_bytes,
+    generate_document_pdf_bytes,
+)
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.order import service
+from app.modules.setting import service as setting_service
 from app.modules.order.models import EventOrder, Order, XeroxOrder
 from app.modules.order.schemas import (
     ApproveActionSchema,
@@ -159,6 +166,72 @@ def build_order_router(
             result["total"],
             result["page"],
             result["limit"],
+        )
+
+    @router.get("/{order_id}/pdf")
+    async def download_order_pdf(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
+        settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
+        settings = setting_service.serialize_setting(settings_obj)
+        items = order.get("items") or []
+        subtotal = sum(float(i.get("quantity") or 0) * float(i.get("price") or 0) for i in items)
+        mapped = {
+            **order,
+            "code": order.get("code") or order.get("_id") or "-",
+            "shop": order.get("shop") if shop_id else {"name": "NOT ASSIGNED"},
+            "createdBy": order.get("createdBy") if shop_id else {"email": "Not assigned"},
+            "subtotal": subtotal,
+            "discount": 0.0,
+            "tax": 0.0,
+            "total": subtotal,
+            "paymentMethod": "ORDER",
+            "status": str(order.get("status") or "DRAFT").upper(),
+        }
+        pdf_bytes = await run_in_threadpool(generate_document_pdf_bytes, mapped, settings)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"inline; filename=order-{order_id}.pdf"},
+        )
+
+    @router.get("/{order_id}/docx")
+    async def download_order_docx(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
+        settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
+        settings = setting_service.serialize_setting(settings_obj)
+        items = order.get("items") or []
+        subtotal = sum(float(i.get("quantity") or 0) * float(i.get("price") or 0) for i in items)
+        mapped = {
+            **order,
+            "code": order.get("code") or order.get("_id") or "-",
+            "shop": order.get("shop") if shop_id else {"name": "NOT ASSIGNED"},
+            "createdBy": order.get("createdBy") if shop_id else {"email": "Not assigned"},
+            "subtotal": subtotal,
+            "discount": 0.0,
+            "tax": 0.0,
+            "total": subtotal,
+            "paymentMethod": "ORDER",
+            "status": str(order.get("status") or "DRAFT").upper(),
+        }
+        docx_bytes = await run_in_threadpool(generate_document_docx_bytes, mapped, settings)
+        return Response(
+            content=docx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f"attachment; filename=order-{order_id}.docx"},
         )
 
     @router.get("/{order_id}")
