@@ -52,7 +52,7 @@ async def login(
     }
     token = create_access_token(token_payload, expires_hours=expires_hours)
 
-    user_data = service.serialize_user(user)
+    user_data = await service.serialize_user_populated(db, user)
     res = send_success(
         "User fetched successfully",
         {**user_data, "token": token},
@@ -71,7 +71,7 @@ async def me(
     db: AsyncSession = Depends(get_db),
 ):
     user = await service.get_user_by_id(db, str(current_user.get("id")))
-    return send_success("User fetched successfully", service.serialize_user(user))
+    return send_success("User fetched successfully", await service.serialize_user_populated(db, user))
 
 
 @router.post("/logout")
