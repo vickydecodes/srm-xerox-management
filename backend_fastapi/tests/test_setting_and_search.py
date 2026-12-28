@@ -69,7 +69,7 @@ def test_settings_get_and_search_service_stock():
 
                 # Search returns service with computed stock = floor(10 / 2) = 5
                 srch = await client.get(
-                    "/api/v1/search/products",
+                    "/api/v1/searches/products",
                     params={"q": f"SearchSvc-{unique_tag}"},
                     headers=headers,
                 )

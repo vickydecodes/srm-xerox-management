@@ -1,0 +1,345 @@
+import base64
+import re
+from typing import Any
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import UploadFile
+
+from app.config.database import get_db
+from app.config.storage import validate_upload_file
+from app.core.dependencies.auth import get_current_user
+from app.core.utils.response import send_created, send_paginated, send_success
+from app.modules.order import service
+from app.modules.order.models import EventOrder, Order, XeroxOrder
+from app.modules.order.schemas import (
+    ApproveActionSchema,
+    CreateOrderSchema,
+    UpdateOrderSchema,
+    VerifyProofSchema,
+)
+
+
+async def _parse_order_request(
+    request: Request,
+    schema_cls: type[CreateOrderSchema] | type[UpdateOrderSchema],
+    user_role: str,
+) -> dict[str, Any]:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        raw_data: dict[str, Any] = {}
+        proof_files: list[tuple[str, UploadFile]] = []
+        item_files: list[tuple[str, UploadFile]] = []
+
+        for key, value in form.multi_items():
+            if isinstance(value, UploadFile):
+                if key.startswith("item_attachment_"):
+                    item_files.append((key, value))
+                else:
+                    proof_files.append((key, value))
+            else:
+                raw_data[key] = value
+
+        try:
+            validated = schema_cls(**raw_data)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors())
+
+        data = validated.model_dump(exclude_unset=True)
+
+        if proof_files:
+            if user_role not in ("department_admin", "super_admin"):
+                raise HTTPException(status_code=403, detail="Only department admin can upload proof documents")
+            existing_proofs = list(data.get("proofs") or [])
+            for _, f in proof_files:
+                content = await validate_upload_file(f)
+                b64 = base64.b64encode(content).decode("ascii")
+                existing_proofs.append(
+                    {
+                        "proof": f"data:{f.content_type};base64,{b64}",
+                        "filename": f.filename,
+                        "mimetype": f.content_type,
+                        "verified": False,
+                    }
+                )
+            data["proofs"] = existing_proofs
+
+        if item_files and isinstance(data.get("items"), list):
+            items = list(data["items"])
+            for fieldname, f in item_files:
+                m = re.match(r"^item_attachment_(\d+)$", fieldname)
+                if m:
+                    idx = int(m.group(1))
+                    if 0 <= idx < len(items):
+                        content = await validate_upload_file(f)
+                        b64 = base64.b64encode(content).decode("ascii")
+                        items[idx]["attachment"] = {
+                            "fileData": f"data:{f.content_type};base64,{b64}",
+                            "filename": f.filename,
+                            "mimetype": f.content_type,
+                        }
+            data["items"] = items
+
+        return data
+
+    body = await request.json()
+    try:
+        validated = schema_cls(**body)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors())
+    return validated.model_dump(exclude_unset=True)
+
+
+def build_order_router(
+    model_cls: service.OrderModelType,
+    prefix: str,
+    tag: str,
+) -> APIRouter:
+    router = APIRouter(prefix=prefix, tags=[tag])
+
+    @router.post("")
+    async def create_order(
+        request: Request,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        data = await _parse_order_request(request, CreateOrderSchema, current_user["role"])
+        order = await service.create_order(db, data, current_user["id"], model_cls=model_cls)
+        return send_created("Order", order)
+
+    @router.get("")
+    async def get_all_orders(
+        page: int = Query(1, ge=1),
+        limit: int = Query(10, ge=1, le=100),
+        search: str | None = Query(None),
+        sortBy: str = Query("createdAt"),
+        sortOrder: str = Query("desc"),
+        orderType: str | None = Query(None),
+        department: str | None = Query(None),
+        branch: str | None = Query(None),
+        shop: str | None = Query(None),
+        createdBy: str | None = Query(None),
+        status: str | None = Query(None),
+        deleted: bool = Query(False),
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        role = current_user["role"]
+        effective_shop = None
+        effective_dept = department
+        effective_branch = branch
+
+        if role == "shop_admin":
+            effective_shop = current_user.get("shop") or "__none__"
+        if role in ("branch_admin", "manager"):
+            effective_branch = current_user.get("branch") or "__none__"
+        if role == "department_admin":
+            effective_dept = current_user.get("department") or "__none__"
+            effective_branch = current_user.get("branch") or effective_branch
+
+        result = await service.get_all_orders(
+            db,
+            model_cls=model_cls,
+            page=page,
+            limit=limit,
+            search=search,
+            sort_by=sortBy,
+            sort_order=sortOrder,
+            order_type=orderType,
+            department=effective_dept,
+            branch=effective_branch,
+            shop=effective_shop,
+            created_by=createdBy,
+            status=status,
+            deleted=deleted,
+        )
+        return send_paginated(
+            result["data"],
+            result["total"],
+            result["page"],
+            result["limit"],
+        )
+
+    @router.get("/{order_id}")
+    async def get_order_by_id(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order fetched successfully", order)
+
+    @router.put("/{order_id}")
+    async def update_order(
+        order_id: str,
+        request: Request,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        data = await _parse_order_request(request, UpdateOrderSchema, current_user["role"])
+        order = await service.update_order(db, order_id, data, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.delete("/{order_id}")
+    async def delete_order(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.remove_order(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order deleted successfully", order)
+
+    @router.put("/{order_id}/retrieve")
+    async def retrieve_order(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.retrieve_order(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order retrieved successfully", order)
+
+    @router.delete("/{order_id}/erase")
+    async def erase_order(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.erase_order(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order permanently deleted", order)
+
+    @router.patch("/{order_id}/submit")
+    async def submit_order(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.submit_order(db, order_id, current_user["id"], model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/branch-approve")
+    async def branch_approve_order(
+        order_id: str,
+        payload: ApproveActionSchema,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.branch_approve_order(
+            db, order_id, current_user["id"], payload.model_dump(), model_cls=model_cls
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/super-admin-approve")
+    async def super_admin_approve_order(
+        order_id: str,
+        payload: ApproveActionSchema,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.super_admin_approve_order(
+            db, order_id, current_user["id"], payload.model_dump(), model_cls=model_cls
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/in-progress")
+    async def mark_order_in_progress(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.mark_order_in_progress(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/ready-for-pickup")
+    async def mark_order_ready_for_pickup(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.mark_order_ready_for_pickup(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/delivered")
+    async def mark_order_delivered(
+        order_id: str,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.mark_order_delivered(db, order_id, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.post("/{order_id}/proofs")
+    async def upload_order_proofs(
+        order_id: str,
+        request: Request,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        if current_user["role"] not in ("department_admin", "super_admin"):
+            raise HTTPException(status_code=403, detail="Only department admin can upload proof documents")
+
+        form = await request.form()
+        files = [v for _, v in form.multi_items() if isinstance(v, UploadFile)]
+        if not files:
+            raise HTTPException(status_code=400, detail="No proof documents uploaded")
+
+        proof_items = []
+        for f in files[:10]:
+            content = await validate_upload_file(f)
+            b64 = base64.b64encode(content).decode("ascii")
+            proof_items.append(
+                {
+                    "proof": f"data:{f.content_type};base64,{b64}",
+                    "filename": f.filename,
+                    "mimetype": f.content_type,
+                }
+            )
+
+        order = await service.add_order_proofs(db, order_id, proof_items, model_cls=model_cls)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    @router.patch("/{order_id}/proofs/verify")
+    async def verify_order_proof(
+        order_id: str,
+        payload: VerifyProofSchema,
+        current_user: dict[str, Any] = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ):
+        order = await service.verify_order_proof(
+            db, order_id, payload.model_dump(), model_cls=model_cls
+        )
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return send_success("Order updated successfully", order)
+
+    return router
+
+
+order_router = build_order_router(Order, "/api/v1/orders", "Orders")
+event_order_router = build_order_router(EventOrder, "/api/v1/event-orders", "Event Orders")
+xerox_order_router = build_order_router(XeroxOrder, "/api/v1/xerox-orders", "Xerox Orders")
+router = order_router

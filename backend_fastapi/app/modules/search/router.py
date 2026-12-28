@@ -6,7 +6,7 @@ from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_success
 from app.modules.search import service
 
-router = APIRouter(prefix="/api/v1/search", tags=["Search"])
+router = APIRouter(prefix="/api/v1/searches", tags=["Search"])
 
 
 @router.get("/products")

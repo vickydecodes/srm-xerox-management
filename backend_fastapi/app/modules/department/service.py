@@ -171,6 +171,13 @@ async def erase_department(db: AsyncSession, dept_id: str) -> Department | None:
     return dept
 
 
+def apply_credit_balance(dept: Department) -> None:
+    if (dept.creditBalance or 0) > 0 and (dept.outstandingCredit or 0) > 0:
+        deduct = min(dept.creditBalance, dept.outstandingCredit)
+        dept.creditBalance -= deduct
+        dept.outstandingCredit -= deduct
+
+
 async def clear_credit(
     db: AsyncSession,
     dept_id: str,
