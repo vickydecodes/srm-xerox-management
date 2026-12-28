@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,13 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.NODE_ENV.lower() == "production":
+            if self.JWT_SECRET == "dev-secret-change-in-prod" or len(self.JWT_SECRET.encode("utf-8")) < 32:
+                raise ValueError("JWT_SECRET must be set to a 32+ byte secret in production")
+        return self
 
     @property
     def async_database_url(self) -> str:

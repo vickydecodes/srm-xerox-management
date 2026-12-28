@@ -70,32 +70,45 @@ def test_order_full_workflow_and_aliases():
             assert sub_res.status_code == 200, sub_res.text
             assert sub_res.json()["data"]["status"] == "pending"
 
-            # 6. Branch approve -> Super Admin approve -> In Progress -> Ready -> Delivered
+            # 6. Manager (same branch) approves xerox order -> Shop Admin fulfills (in-progress -> ready -> delivered)
+            order_branch = sub_res.json()["data"]["branch"]["_id"]
+            mgr_headers = {
+                "Authorization": f"Bearer {create_access_token({'id': 'mgr-1', 'role': 'manager', 'branch': order_branch, 'active': True})}"
+            }
+            wrong_branch_mgr = {
+                "Authorization": f"Bearer {create_access_token({'id': 'mgr-2', 'role': 'manager', 'branch': 'other-branch', 'active': True})}"
+            }
+            shop_headers = {
+                "Authorization": f"Bearer {create_access_token({'id': 'shop-1', 'role': 'shop_admin', 'shop': 's-1', 'active': True})}"
+            }
+
+            # Wrong branch manager -> 403
+            assert (
+                await client.patch(
+                    f"/api/v1/orders/{order_id}/branch-approve",
+                    headers=wrong_branch_mgr,
+                    json={"status": "approved"},
+                )
+            ).status_code == 403
+
             ba_res = await client.patch(
                 f"/api/v1/orders/{order_id}/branch-approve",
-                headers=headers,
+                headers=mgr_headers,
                 json={"status": "approved", "verifyProofs": True},
             )
             assert ba_res.status_code == 200, ba_res.text
             assert ba_res.json()["data"]["branchAdminApproval"]["status"] == "approved"
 
-            sa_res = await client.patch(
-                f"/api/v1/orders/{order_id}/super-admin-approve",
-                headers=headers,
-                json={"status": "approved"},
-            )
-            assert sa_res.status_code == 200, sa_res.text
-            assert sa_res.json()["data"]["superAdminApproval"]["status"] == "approved"
-
-            ip_res = await client.patch(f"/api/v1/orders/{order_id}/in-progress", headers=headers)
+            # Super admin approval is NOT required once manager approved -> shop_admin can move directly to in-progress
+            ip_res = await client.patch(f"/api/v1/orders/{order_id}/in-progress", headers=shop_headers)
             assert ip_res.status_code == 200, ip_res.text
             assert ip_res.json()["data"]["status"] == "in_progress"
 
-            rp_res = await client.patch(f"/api/v1/orders/{order_id}/ready-for-pickup", headers=headers)
+            rp_res = await client.patch(f"/api/v1/orders/{order_id}/ready-for-pickup", headers=shop_headers)
             assert rp_res.status_code == 200, rp_res.text
             assert rp_res.json()["data"]["status"] == "ready_for_pickup"
 
-            deliv_res = await client.patch(f"/api/v1/orders/{order_id}/delivered", headers=headers)
+            deliv_res = await client.patch(f"/api/v1/orders/{order_id}/delivered", headers=shop_headers)
             assert deliv_res.status_code == 200, deliv_res.text
             assert deliv_res.json()["data"]["status"] == "delivered"
 

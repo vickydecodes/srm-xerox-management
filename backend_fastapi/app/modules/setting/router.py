@@ -4,6 +4,8 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.export import (
     generate_document_docx_bytes,
@@ -29,7 +31,7 @@ async def get_settings(
 async def update_settings(
     payload: schemas.SettingUpdate,
     shop: str | None = Query(None),
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.SUPER_ADMIN, Role.SHOP_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     setting = await service.update_settings(

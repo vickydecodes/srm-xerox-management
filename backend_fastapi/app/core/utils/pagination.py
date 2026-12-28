@@ -55,8 +55,9 @@ async def paginate_query(
 
     total = (await db.execute(count_stmt)).scalar() or 0
 
-    sort_col_name = sort_by if (sort_by and hasattr(model, sort_by)) else default_sort
-    if hasattr(model, sort_col_name):
+    table_cols = set(model.__table__.columns.keys()) - {"password"}
+    sort_col_name = sort_by if (sort_by in table_cols and hasattr(model, sort_by)) else default_sort
+    if sort_col_name in table_cols and hasattr(model, sort_col_name):
         sort_col = getattr(model, sort_col_name)
         stmt = stmt.order_by(asc(sort_col) if str(order).lower() == "asc" else desc(sort_col))
 

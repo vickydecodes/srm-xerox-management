@@ -231,6 +231,12 @@ async def enhance_bill(db: AsyncSession, bill: Bill) -> dict[str, Any]:
 async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -> dict[str, Any]:
     is_linked = bool(data.get("order") or data.get("eventOrder") or data.get("xeroxOrder"))
 
+    if data["paymentMethod"] == "CREDIT" and not is_linked:
+        raise HTTPException(
+            status_code=400,
+            detail="Direct bills only support CASH or UPI. CREDIT is only allowed for order-linked bills.",
+        )
+
     order_obj: Any = None
     if data.get("order"):
         res = await db.execute(select(Order).where(Order._id == data["order"]))

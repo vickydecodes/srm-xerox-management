@@ -10,6 +10,8 @@ from starlette.datastructures import UploadFile
 
 from app.config.database import get_db
 from app.config.storage import validate_upload_file
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.export import (
     generate_document_docx_bytes,
@@ -98,6 +100,33 @@ async def _parse_order_request(
     return validated.model_dump(exclude_unset=True)
 
 
+def _extract_ref_id(val: Any) -> str:
+    if isinstance(val, dict):
+        return str(val.get("_id") or val.get("id") or "")
+    return str(val or "")
+
+
+def _ensure_order_access(user: dict[str, Any], order: dict[str, Any], model_cls: Any) -> None:
+    role = user.get("role")
+    if role == Role.DEPARTMENT_ADMIN.value:
+        if str(user.get("department") or "") != _extract_ref_id(order.get("department")):
+            raise HTTPException(status_code=403, detail="Access denied to this department's order")
+    elif role == Role.BRANCH_ADMIN.value:
+        if model_cls is XeroxOrder or order.get("orderType") == "XEROX_ORDER":
+            raise HTTPException(status_code=403, detail="Branch admin can only access event orders")
+        if str(user.get("branch") or "") != _extract_ref_id(order.get("branch")):
+            raise HTTPException(status_code=403, detail="Access denied to this branch's order")
+    elif role == Role.MANAGER.value:
+        if model_cls is EventOrder or order.get("orderType") == "WORK_ORDER":
+            raise HTTPException(status_code=403, detail="Manager can only access xerox orders")
+        if str(user.get("branch") or "") != _extract_ref_id(order.get("branch")):
+            raise HTTPException(status_code=403, detail="Access denied to this branch's order")
+    elif role == Role.SHOP_ADMIN.value:
+        order_shop = _extract_ref_id(order.get("shop"))
+        if order_shop and order_shop != str(user.get("shop") or ""):
+            raise HTTPException(status_code=403, detail="Access denied to this shop's order")
+
+
 def build_order_router(
     model_cls: service.OrderModelType,
     prefix: str,
@@ -136,11 +165,22 @@ def build_order_router(
         effective_shop = None
         effective_dept = department
         effective_branch = branch
+        effective_order_type = orderType
 
         if role == "shop_admin":
             effective_shop = current_user.get("shop") or "__none__"
         if role in ("branch_admin", "manager"):
             effective_branch = current_user.get("branch") or "__none__"
+        if role == "manager":
+            if model_cls is EventOrder:
+                raise HTTPException(status_code=403, detail="Manager can only access xerox orders")
+            if model_cls is Order:
+                effective_order_type = "XEROX_ORDER"
+        if role == "branch_admin":
+            if model_cls is XeroxOrder:
+                raise HTTPException(status_code=403, detail="Branch admin can only access event orders")
+            if model_cls is Order:
+                effective_order_type = "WORK_ORDER"
         if role == "department_admin":
             effective_dept = current_user.get("department") or "__none__"
             effective_branch = current_user.get("branch") or effective_branch
@@ -153,7 +193,7 @@ def build_order_router(
             search=search,
             sort_by=sortBy,
             sort_order=sortOrder,
-            order_type=orderType,
+            order_type=effective_order_type,
             department=effective_dept,
             branch=effective_branch,
             shop=effective_shop,
@@ -178,6 +218,7 @@ def build_order_router(
         order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, order, model_cls)
         shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
         settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
         settings = setting_service.serialize_setting(settings_obj)
@@ -211,6 +252,7 @@ def build_order_router(
         order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, order, model_cls)
         shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
         settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
         settings = setting_service.serialize_setting(settings_obj)
@@ -244,6 +286,7 @@ def build_order_router(
         order = await service.get_order_by_id(db, order_id, model_cls=model_cls)
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, order, model_cls)
         return send_success("Order fetched successfully", order)
 
     @router.put("/{order_id}")
@@ -253,10 +296,12 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
         data = await _parse_order_request(request, UpdateOrderSchema, current_user["role"])
         order = await service.update_order(db, order_id, data, model_cls=model_cls)
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found")
         return send_success("Order updated successfully", order)
 
     @router.delete("/{order_id}")
@@ -265,9 +310,11 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.remove_order(db, order_id, model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.remove_order(db, order_id, model_cls=model_cls)
         return send_success("Order deleted successfully", order)
 
     @router.put("/{order_id}/retrieve")
@@ -276,15 +323,17 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.retrieve_order(db, order_id, model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.retrieve_order(db, order_id, model_cls=model_cls)
         return send_success("Order retrieved successfully", order)
 
     @router.delete("/{order_id}/erase")
     async def erase_order(
         order_id: str,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(Role.SUPER_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
         order = await service.erase_order(db, order_id, model_cls=model_cls)
@@ -298,30 +347,55 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.submit_order(db, order_id, current_user["id"], model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.submit_order(db, order_id, current_user["id"], model_cls=model_cls)
         return send_success("Order updated successfully", order)
+
+    if model_cls is EventOrder:
+        branch_approve_roles = (Role.BRANCH_ADMIN,)
+    elif model_cls is XeroxOrder:
+        branch_approve_roles = (Role.MANAGER,)
+    else:
+        branch_approve_roles = (Role.BRANCH_ADMIN, Role.MANAGER)
 
     @router.patch("/{order_id}/branch-approve")
     async def branch_approve_order(
         order_id: str,
         payload: ApproveActionSchema,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(*branch_approve_roles)),
         db: AsyncSession = Depends(get_db),
     ):
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Order not found")
+        caller_branch = str(current_user.get("branch") or "")
+        order_branch = existing.get("branch")
+        if isinstance(order_branch, dict):
+            order_branch = order_branch.get("_id") or order_branch.get("id")
+        if not caller_branch or str(order_branch or "") != caller_branch:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only approve orders from your own branch",
+            )
+        if model_cls is Order:
+            otype = existing.get("orderType")
+            if otype == "XEROX_ORDER" and current_user.get("role") != Role.MANAGER.value:
+                raise HTTPException(status_code=403, detail="Only manager can branch-approve xerox orders")
+            if otype == "WORK_ORDER" and current_user.get("role") != Role.BRANCH_ADMIN.value:
+                raise HTTPException(status_code=403, detail="Only branch admin can branch-approve event/work orders")
         order = await service.branch_approve_order(
             db, order_id, current_user["id"], payload.model_dump(), model_cls=model_cls
         )
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found")
         return send_success("Order updated successfully", order)
 
     @router.patch("/{order_id}/super-admin-approve")
     async def super_admin_approve_order(
         order_id: str,
         payload: ApproveActionSchema,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(Role.SUPER_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
         order = await service.super_admin_approve_order(
@@ -334,7 +408,7 @@ def build_order_router(
     @router.patch("/{order_id}/in-progress")
     async def mark_order_in_progress(
         order_id: str,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
         order = await service.mark_order_in_progress(db, order_id, model_cls=model_cls)
@@ -345,7 +419,7 @@ def build_order_router(
     @router.patch("/{order_id}/ready-for-pickup")
     async def mark_order_ready_for_pickup(
         order_id: str,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
         order = await service.mark_order_ready_for_pickup(db, order_id, model_cls=model_cls)
@@ -356,7 +430,7 @@ def build_order_router(
     @router.patch("/{order_id}/delivered")
     async def mark_order_delivered(
         order_id: str,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
         order = await service.mark_order_delivered(db, order_id, model_cls=model_cls)
@@ -373,6 +447,11 @@ def build_order_router(
     ):
         if current_user["role"] not in ("department_admin", "super_admin"):
             raise HTTPException(status_code=403, detail="Only department admin can upload proof documents")
+
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
 
         form = await request.form()
         files = [v for _, v in form.multi_items() if isinstance(v, UploadFile)]
@@ -392,22 +471,24 @@ def build_order_router(
             )
 
         order = await service.add_order_proofs(db, order_id, proof_items, model_cls=model_cls)
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found")
         return send_success("Order updated successfully", order)
 
     @router.patch("/{order_id}/proofs/verify")
     async def verify_order_proof(
         order_id: str,
         payload: VerifyProofSchema,
-        current_user: dict[str, Any] = Depends(get_current_user),
+        current_user: dict[str, Any] = Depends(
+            require_roles(Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.MANAGER)
+        ),
         db: AsyncSession = Depends(get_db),
     ):
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
         order = await service.verify_order_proof(
             db, order_id, payload.model_dump(), model_cls=model_cls
         )
-        if not order:
-            raise HTTPException(status_code=404, detail="Order not found")
         return send_success("Order updated successfully", order)
 
     return router

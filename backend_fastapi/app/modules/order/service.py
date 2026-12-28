@@ -437,9 +437,6 @@ async def super_admin_approve_order(
     if order.status == "delivered":
         raise HTTPException(status_code=400, detail="Order is already delivered")
 
-    if (order.branchAdminApproval or {}).get("status") != "approved":
-        raise HTTPException(status_code=400, detail="Order must be approved by branch admin first")
-
     if approval_data.get("proofs") is not None:
         order.proofs = approval_data["proofs"]
     elif approval_data.get("verifyProofs") and order.proofs:
@@ -481,8 +478,13 @@ async def mark_order_in_progress(
 
     if order.status != "pending":
         raise HTTPException(status_code=400, detail="Order must be pending before it can be processed")
-    if (order.superAdminApproval or {}).get("status") != "approved":
-        raise HTTPException(status_code=400, detail="Order must be approved by super admin first")
+    branch_ok = (order.branchAdminApproval or {}).get("status") == "approved"
+    super_ok = (order.superAdminApproval or {}).get("status") == "approved"
+    if not (branch_ok or super_ok):
+        raise HTTPException(
+            status_code=400,
+            detail="Order must be approved by branch admin, manager, or super admin first",
+        )
 
     order.status = "in_progress"
     await db.commit()

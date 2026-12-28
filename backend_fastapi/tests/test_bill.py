@@ -66,12 +66,32 @@ def test_bill_stock_credit_and_report_lifecycle():
                 )
                 assert bad_res.status_code == 400, bad_res.text
 
-                # 2. Create direct CREDIT bill (deducts 1 stock, pending approval)
-                create_res = await client.post(
+                # 2. Direct CREDIT bill without order is rejected (400)
+                bad_credit = await client.post(
                     "/api/v1/bills",
                     headers=headers,
                     json={
                         "paymentMethod": "CREDIT",
+                        "department": dept_id,
+                        "items": [
+                            {
+                                "type": "InventoryProduct",
+                                "item": inv_id,
+                                "name": "Pytest Item",
+                                "quantity": 1,
+                                "price": 25.0,
+                            }
+                        ],
+                    },
+                )
+                assert bad_credit.status_code == 400, bad_credit.text
+
+                # 3. Create direct CASH bill (deducts 1 stock, PAID)
+                create_res = await client.post(
+                    "/api/v1/bills",
+                    headers=headers,
+                    json={
+                        "paymentMethod": "CASH",
                         "department": dept_id,
                         "items": [
                             {
@@ -89,8 +109,8 @@ def test_bill_stock_credit_and_report_lifecycle():
                 assert create_res.status_code == 201, create_res.text
                 bill = create_res.json()["data"]
                 bill_id = bill["_id"]
-                assert bill["status"] == "UNPAID"
-                assert bill["approvalStatus"] == "pending"
+                assert bill["status"] == "PAID"
+                assert bill["approvalStatus"] == "approved"
                 assert bill["total"] == 25.0
                 assert len(bill["items"]) == 1
 
@@ -100,15 +120,6 @@ def test_bill_stock_credit_and_report_lifecycle():
                         await db.execute(select(InventoryProduct).where(InventoryProduct.id == inv_id))
                     ).scalar_one()
                     assert inv_after.quantity == orig_qty - 1
-
-                # 3. Approve credit bill -> updates department outstandingCredit
-                approve_res = await client.patch(
-                    f"/api/v1/bills/{bill_id}/approve-credit",
-                    headers=headers,
-                    json={"remarks": "Pytest approved"},
-                )
-                assert approve_res.status_code == 200, approve_res.text
-                assert approve_res.json()["data"]["approvalStatus"] == "approved"
 
                 # 4. List, get by id, department list, and department report
                 list_res = await client.get("/api/v1/bills?limit=5", headers=headers)

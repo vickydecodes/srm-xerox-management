@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -6,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.router import api_v1_router
+from app.config.database import engine
 from app.config.settings import settings
 from app.config.storage import UPLOAD_DIR
 from app.core.exceptions import register_exception_handlers
@@ -14,9 +17,22 @@ from app.core.middlewares.rate_limit import limiter
 from app.core.middlewares.request_id import RequestIDMiddleware
 from app.modules.health.router import router as health_router
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    await engine.dispose()
+
+
+_is_prod = settings.NODE_ENV.lower() == "production"
+
 app = FastAPI(
     title="SRM Xerox Management API",
     version="2.0.0",
+    lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
 )
 
 app.state.limiter = limiter

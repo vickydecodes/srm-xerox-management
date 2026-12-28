@@ -246,24 +246,26 @@ def test_event_order_and_xerox_order_full_lifecycle():
                     )
                     assert v.status_code == 200, v.text
 
-                    assert (await client.patch(f"{prefix}/{oid}/submit", headers=headers)).status_code == 200
+                    sub = await client.patch(f"{prefix}/{oid}/submit", headers=headers)
+                    assert sub.status_code == 200, sub.text
+                    order_branch = sub.json()["data"]["branch"]["_id"]
+                    approver_role = "branch_admin" if "event" in prefix else "manager"
+                    approver_h = {
+                        "Authorization": f"Bearer {create_access_token({'id': 'app-1', 'role': approver_role, 'branch': order_branch, 'active': True})}"
+                    }
+                    shop_h = {
+                        "Authorization": f"Bearer {create_access_token({'id': 'shop-1', 'role': 'shop_admin', 'shop': 's-1', 'active': True})}"
+                    }
                     assert (
                         await client.patch(
                             f"{prefix}/{oid}/branch-approve",
-                            headers=headers,
+                            headers=approver_h,
                             json={"status": "approved"},
                         )
                     ).status_code == 200
-                    assert (
-                        await client.patch(
-                            f"{prefix}/{oid}/super-admin-approve",
-                            headers=headers,
-                            json={"status": "approved"},
-                        )
-                    ).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/in-progress", headers=headers)).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/ready-for-pickup", headers=headers)).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/delivered", headers=headers)).status_code == 200
+                    assert (await client.patch(f"{prefix}/{oid}/in-progress", headers=shop_h)).status_code == 200
+                    assert (await client.patch(f"{prefix}/{oid}/ready-for-pickup", headers=shop_h)).status_code == 200
+                    assert (await client.patch(f"{prefix}/{oid}/delivered", headers=shop_h)).status_code == 200
                     assert (await client.delete(f"{prefix}/{oid}", headers=headers)).status_code == 200
                     assert (await client.put(f"{prefix}/{oid}/retrieve", headers=headers)).status_code == 200
                 finally:
@@ -334,7 +336,7 @@ def test_bill_reject_credit_and_proof_upload_limits():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             try:
-                # 1. Bill reject-credit
+                # 1. Direct CREDIT bill without order is rejected (400)
                 c_res = await client.post(
                     "/api/v1/bills",
                     headers=headers,
@@ -352,16 +354,7 @@ def test_bill_reject_credit_and_proof_upload_limits():
                         ],
                     },
                 )
-                assert c_res.status_code == 201, c_res.text
-                bill_id = c_res.json()["data"]["_id"]
-
-                rej = await client.patch(
-                    f"/api/v1/bills/{bill_id}/reject-credit",
-                    headers=headers,
-                    json={"remarks": "Rejected in pytest"},
-                )
-                assert rej.status_code == 200, rej.text
-                assert rej.json()["data"]["approvalStatus"] == "rejected"
+                assert c_res.status_code == 400, c_res.text
 
                 # 2. Invalid MIME and >2MB proof upload rejection (400)
                 o_res = await client.post(
@@ -396,5 +389,63 @@ def test_bill_reject_credit_and_proof_upload_limits():
                     ).scalar_one()
                     inv_r.quantity = orig_qty
                     await db.commit()
+
+    _run(scenario())
+
+
+def test_rbac_privilege_escalation_and_security_guards():
+    import pytest
+    from app.config.settings import Settings
+
+    # 1. Production boot guard rejects weak/default JWT_SECRET
+    with pytest.raises(ValueError, match="32\\+ byte"):
+        Settings(
+            NODE_ENV="production",
+            DATABASE_URL="postgresql://u:p@localhost:5432/db",
+            JWT_SECRET="too-short-secret",
+        )
+
+    async def scenario():
+        staff_token = create_access_token({"id": "staff-1", "role": "staff", "active": True})
+        ba_token = create_access_token(
+            {"id": "ba-1", "role": "branch_admin", "branch": "b-1", "active": True}
+        )
+        sa_token = create_access_token({"id": "sa-1", "role": "super_admin", "active": True})
+
+        staff_h = {"Authorization": f"Bearer {staff_token}"}
+        ba_h = {"Authorization": f"Bearer {ba_token}"}
+        sa_h = {"Authorization": f"Bearer {sa_token}"}
+
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            # 2. Staff blocked from admin mutations (403)
+            assert (await client.post("/api/v1/branches", headers=staff_h, json={"name": "X", "code": "X"})).status_code == 403
+            assert (await client.post("/api/v1/shops", headers=staff_h, json={"name": "X", "phone": "9999999999", "email": "x@x.com"})).status_code == 403
+            assert (await client.put("/api/v1/settings", headers=staff_h, json={"srmCollegeEmail": "x@x.com"})).status_code == 403
+            assert (
+                await client.patch(
+                    "/api/v1/orders/nonexistent/super-admin-approve",
+                    headers=staff_h,
+                    json={"status": "approved"},
+                )
+            ).status_code == 403
+
+            # 3. Branch admin blocked from creating super_admin (privilege escalation -> 403)
+            esc = await client.post(
+                "/api/v1/users",
+                headers=ba_h,
+                json={
+                    "name": "Evil Admin",
+                    "login_id": "EVIL001",
+                    "email": "evil@test.edu",
+                    "phone": "9999999999",
+                    "role": "super_admin",
+                },
+            )
+            assert esc.status_code == 403, esc.text
+
+            # 4. sortBy=password safely ignored (200, no leak/error)
+            sr = await client.get("/api/v1/users?limit=2&sortBy=password", headers=sa_h)
+            assert sr.status_code == 200, sr.text
 
     _run(scenario())

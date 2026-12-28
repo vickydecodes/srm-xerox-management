@@ -285,7 +285,7 @@ async def clear_credit(
             "amount": amount,
             "pm": payment_method,
             "opm": other_payment_method,
-            "dt": datetime.now(timezone.utc),
+            "dt": datetime.now(timezone.utc).replace(tzinfo=None),
             "remarks": remarks,
             "dept": dept_id,
             "paid_by": user_id,
@@ -293,7 +293,7 @@ async def clear_credit(
         },
     )
 
-    dept.updatedAt = datetime.now(timezone.utc)
+    dept.updatedAt = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     await db.refresh(dept)
     return dept

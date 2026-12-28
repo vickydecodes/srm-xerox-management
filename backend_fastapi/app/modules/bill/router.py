@@ -6,6 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.export import (
     generate_department_report_docx_bytes,
@@ -325,7 +327,9 @@ async def erase_bill(
 async def approve_credit_bill(
     bill_id: str,
     payload: CreditBillActionSchema = CreditBillActionSchema(),
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(
+        require_roles(Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.MANAGER, Role.DEPARTMENT_ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     bill = await service.approve_credit_bill(db, bill_id, current_user["id"], payload.remarks)
@@ -338,7 +342,9 @@ async def approve_credit_bill(
 async def reject_credit_bill(
     bill_id: str,
     payload: CreditBillActionSchema = CreditBillActionSchema(),
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(
+        require_roles(Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.MANAGER, Role.DEPARTMENT_ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     bill = await service.reject_credit_bill(db, bill_id, current_user["id"], payload.remarks)
