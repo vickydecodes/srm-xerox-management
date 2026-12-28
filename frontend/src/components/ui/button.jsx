@@ -120,16 +120,13 @@ const Button = React.forwardRef(function Button(
         className
       )}
       sx={{
-        gap: 1,
+        gap: 0.75,
+        px: size === 'sm' ? 1.5 : size === 'lg' ? 2.5 : 2,
         textTransform: 'none',
         fontWeight: 500,
         whiteSpace: 'nowrap',
         minWidth: 0,
         height: size === 'sm' ? 32 : size === 'lg' ? 40 : 36,
-        ...(variant === 'outline' && {
-          borderColor: 'divider',
-          color: 'text.primary',
-        }),
         ...sx,
       }}
       {...props}

@@ -111,38 +111,38 @@ export default function Layout({ routes, logoutComponent }) {
                 }
             >
                 {currentRoute?.title && currentRoute?.description && (
-                    <div className="flex w-full items-center justify-between gap-6 md:px-2 mb-8 mt-2 pb-6 border-b border-gray-200 dark:border-neutral-700">
+                    <div className="flex w-full items-center justify-between gap-6 md:px-2 mb-6 mt-1 pb-5 border-b border-gray-200 dark:border-neutral-800">
                         {/* Left: logo + brand + title + description (takes all available width) */}
-                        <div className="flex flex-1 min-w-0 items-center gap-5">
+                        <div className="flex flex-1 min-w-0 items-center gap-4">
                             <img
                                 src="/final_logo.svg"
                                 alt="Repro POS Billing & Inventory Portal"
-                                className="h-16 md:h-20 w-auto min-w-[64px] object-contain shrink-0"
+                                className="h-14 md:h-16 w-auto min-w-[56px] object-contain shrink-0"
                             />
                             <div className="flex flex-col min-w-0 flex-1">
-                                <div className="flex flex-row flex-wrap items-center gap-x-3 gap-y-1">
-                                    <span className="text-2xl md:text-3xl font-bold text-gray-700 dark:text-gray-500">
+                                <div className="flex flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
+                                    <span className="text-xl md:text-2xl font-bold tracking-tight text-gray-700 dark:text-gray-400">
                                         Repro POS Billing &amp; Inventory Portal
                                     </span>
-                                    <span className="text-2xl md:text-3xl font-bold text-gray-300 dark:text-neutral-700">
+                                    <span className="text-xl md:text-2xl font-bold text-gray-300 dark:text-neutral-700">
                                         /
                                     </span>
-                                    <h1 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white">
+                                    <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">
                                         {currentRoute.title}
                                     </h1>
                                 </div>
-                                <p className="text-base md:text-lg text-gray-500 dark:text-gray-400 mt-2 max-w-4xl">
+                                <p className="text-sm md:text-base text-gray-500 dark:text-gray-400 mt-1 max-w-4xl">
                                     {currentRoute.description}
                                 </p>
                             </div>
                         </div>
 
                         {/* Right: live clock + command menu button */}
-                        <div className="flex items-center gap-5 shrink-0">
+                        <div className="flex items-center gap-4 shrink-0">
                             <LiveClock />
                             <button
                                 onClick={() => setCommandOpen((prev) => !prev)}
-                                className="hidden lg:flex items-center justify-center w-10 h-10 rounded-md border border-gray-200 dark:border-neutral-700 text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-neutral-800 hover:text-gray-600 dark:hover:text-gray-300 transition shrink-0"
+                                className="hidden lg:flex items-center justify-center w-10 h-10 rounded-lg border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-gray-500 dark:text-gray-400 shadow-xs hover:border-primary/50 hover:text-primary transition shrink-0"
                                 aria-label="Open command menu"
                             >
                                 <Search className="w-4 h-4" />
@@ -151,7 +151,7 @@ export default function Layout({ routes, logoutComponent }) {
                     </div>
                 )}
 
-                <div className="m-1 md:m-10 overflow-auto">
+                <div className="m-1 md:mx-2 md:my-6 overflow-auto">
                     <Outlet />
                 </div>
             </div>

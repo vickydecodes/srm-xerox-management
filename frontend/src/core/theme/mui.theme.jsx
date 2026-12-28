@@ -146,16 +146,16 @@ export const muiTheme = createTheme({
             },
             {
               props: { variant: 'outlined' },
-              style: {
-                borderColor: '#cbd5e1',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
+              style: ({ theme }) => ({
+                borderColor: theme.vars.palette.divider,
+                backgroundColor: theme.vars.palette.background.paper,
+                color: theme.vars.palette.text.primary,
                 boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
                 '&:hover': {
-                  borderColor: '#1f4ea8',
-                  backgroundColor: 'rgba(31, 78, 168, 0.05)',
+                  borderColor: theme.vars.palette.primary.main,
+                  backgroundColor: 'rgba(31, 78, 168, 0.06)',
                 },
-              },
+              }),
             },
             {
               props: { variant: 'text' },
@@ -292,11 +292,12 @@ export const muiTheme = createTheme({
     },
     MuiMenu: {
       styleOverrides: {
-        paper: {
+        paper: ({ theme }) => ({
           borderRadius: 10,
-          border: '1px solid #e2e8f0',
+          border: `1px solid ${theme.vars.palette.divider}`,
+          backgroundImage: 'none',
           boxShadow: '0 10px 30px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)',
-        },
+        }),
       },
     },
     MuiMenuItem: {
@@ -307,10 +308,10 @@ export const muiTheme = createTheme({
           fontSize: '0.875rem',
           transition: 'background-color 120ms ease',
           '&:hover': {
-            backgroundColor: 'rgba(31, 78, 168, 0.07)',
+            backgroundColor: 'rgba(31, 78, 168, 0.08)',
           },
           '&.Mui-selected': {
-            backgroundColor: 'rgba(31, 78, 168, 0.1)',
+            backgroundColor: 'rgba(31, 78, 168, 0.12)',
             fontWeight: 500,
           },
         },
@@ -318,11 +319,12 @@ export const muiTheme = createTheme({
     },
     MuiPopover: {
       styleOverrides: {
-        paper: {
+        paper: ({ theme }) => ({
           borderRadius: 10,
-          border: '1px solid #e2e8f0',
+          border: `1px solid ${theme.vars.palette.divider}`,
+          backgroundImage: 'none',
           boxShadow: '0 12px 32px -10px rgba(15, 23, 42, 0.18)',
-        },
+        }),
       },
     },
     MuiTooltip: {
@@ -340,25 +342,27 @@ export const muiTheme = createTheme({
     },
     MuiTableHead: {
       styleOverrides: {
-        root: {
-          backgroundColor: '#f8fafc',
-        },
+        root: ({ theme }) => ({
+          backgroundColor: theme.vars.palette.action.hover,
+        }),
       },
     },
     MuiTableCell: {
       styleOverrides: {
-        root: {
-          borderBottom: '1px solid #e2e8f0',
-          padding: '10px 14px',
+        root: ({ theme }) => ({
+          borderBottom: `1px solid ${theme.vars.palette.divider}`,
+          padding: '12px 16px',
           fontSize: '0.875rem',
-        },
-        head: {
-          color: '#475569',
+        }),
+        head: ({ theme }) => ({
+          color: theme.vars.palette.text.secondary,
           fontWeight: 600,
-          fontSize: '0.8125rem',
-          padding: '11px 14px',
-          borderBottom: '1px solid #e2e8f0',
-        },
+          fontSize: '0.78rem',
+          letterSpacing: '0.02em',
+          textTransform: 'uppercase',
+          padding: '12px 16px',
+          borderBottom: `1px solid ${theme.vars.palette.divider}`,
+        }),
       },
     },
     MuiTableRow: {

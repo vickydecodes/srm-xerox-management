@@ -186,7 +186,7 @@ export default function DataTable({
       {searchKey && (
         <div
           className="flex flex-col gap-3 py-4
-                md:flex-row md:flex-wrap md:items-center md:justify-between"
+                md:flex-row md:flex-wrap md:items-center md:gap-2.5"
         >
           <Input
             placeholder={`Search ${camelToTitle(searchKey)}...`}
@@ -268,7 +268,7 @@ export default function DataTable({
       {loading ? (
         <GridSkeleton />
       ) : (
-        <div className="overflow-hidden rounded-md border">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (
@@ -344,18 +344,18 @@ export default function DataTable({
       {}
       {}
       {}
-      {!loading && (<div className="flex items-center justify-between py-4">
+      {!loading && (<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-4 px-1">
         {isServer ? (
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm font-medium text-muted-foreground">
             Page {pageIndex + 1} of {pageCount} • Total {totalRows}
           </div>
         ) : (
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm font-medium text-muted-foreground">
             Page {pageIndex + 1} • Showing {table.getRowModel().rows.length} rows
           </div>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {}
           <Select
             value={String(pageSize)}
