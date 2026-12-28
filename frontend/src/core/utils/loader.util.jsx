@@ -1,91 +1,97 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CardHeader from '@mui/material/CardHeader';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
 
-const base = "bg-gray-300/80 dark:bg-gray-700/80 animate-pulse";
-
-export const TextSkeleton = ({ width = "w-full" }) => (
-  <Skeleton className={`h-4 ${width} ${base}`} />
+export const TextSkeleton = ({ width = '100%', height = 20 }) => (
+  <Skeleton variant="text" width={width} height={height} />
 );
 
-export const FieldSkeleton = ({ width = "w-[180px]" }) => (
-  <Skeleton className={`h-10 ${width} rounded-md ${base}`} />
+export const FieldSkeleton = ({ width = 180, height = 40 }) => (
+  <Skeleton variant="rounded" width={width} height={height} />
 );
 
 export const CardSkeleton = () => (
-  <div className="space-y-4 p-4">
-    <Skeleton className={`h-6 w-1/3 ${base}`} />
-    <Skeleton className={`h-4 w-full ${base}`} />
-    <Skeleton className={`h-4 w-5/6 ${base}`} />
-  </div>
+  <Stack spacing={1.5} sx={{ p: 2 }}>
+    <Skeleton variant="text" width="33%" height={28} />
+    <Skeleton variant="text" width="100%" height={18} />
+    <Skeleton variant="text" width="83%" height={18} />
+  </Stack>
 );
 
 export const LoadingSkeleton = () => (
-  <div className="space-y-4">
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+  <Stack spacing={2}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: 'repeat(2, 1fr)',
+          md: 'repeat(3, 1fr)',
+          lg: 'repeat(5, 1fr)',
+        },
+        gap: 2,
+      }}
+    >
       {[...Array(5)].map((_, i) => (
-        <Card key={i}>
-          <CardContent className="p-5">
-            <Skeleton className="h-4 w-20 mb-2" />
-            <Skeleton className="h-8 w-24" />
+        <Card key={i} variant="outlined">
+          <CardContent sx={{ p: 2.5 }}>
+            <Skeleton variant="text" width={80} height={18} sx={{ mb: 1 }} />
+            <Skeleton variant="text" width={96} height={36} />
           </CardContent>
         </Card>
       ))}
-    </div>
+    </Box>
+
     {[1, 2, 3].map((i) => (
-      <Card key={i}>
-        <CardHeader>
-          <Skeleton className="h-6 w-48" />
-        </CardHeader>
+      <Card key={i} variant="outlined">
+        <CardHeader title={<Skeleton variant="text" width={200} height={28} />} />
         <CardContent>
-          <Skeleton className="h-32 w-full" />
+          <Skeleton variant="rounded" width="100%" height={128} />
         </CardContent>
       </Card>
     ))}
-  </div>
+  </Stack>
 );
 
 export const GridSkeleton = ({ rows = 6, cols = 5 }) => (
-  <div className="space-y-2">
+  <Stack spacing={1}>
     {[...Array(rows)].map((_, i) => (
-      <div key={i} className="flex gap-2">
+      <Stack key={i} direction="row" spacing={1}>
         {[...Array(cols)].map((_, j) => (
-          <Skeleton
-            key={j}
-            className={`h-10 flex-1 rounded-md ${base}`}
-          />
+          <Skeleton key={j} variant="rounded" height={40} sx={{ flex: 1 }} />
         ))}
-      </div>
+      </Stack>
     ))}
-  </div>
+  </Stack>
 );
 
+export const DatatableLoader = () => (
+  <Stack spacing={3}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center">
+      <TextSkeleton width={280} height={32} />
+      <Stack direction="row" spacing={1.5}>
+        <FieldSkeleton width={96} />
+        <FieldSkeleton width={96} />
+        <FieldSkeleton width={96} />
+        <FieldSkeleton width={128} />
+      </Stack>
+    </Stack>
 
-export const DatatableLoader = () => {
-   return ( <div className="space-y-8">
-    <div className="flex justify-between items-center">
-      <TextSkeleton width="w-72 h-8" />
-      <div className="flex gap-3">
-        <FieldSkeleton width="w-24" />
-        <FieldSkeleton width="w-24" />
-        <FieldSkeleton width="w-24" />
-        <FieldSkeleton width="w-32" />
-      </div>
-    </div>
+    <Stack direction="row" spacing={2}>
+      <FieldSkeleton width={160} />
+      <FieldSkeleton width={160} />
+      <FieldSkeleton width={160} />
+    </Stack>
 
-    <div className="flex gap-4">
-      <FieldSkeleton width="w-40" />
-      <FieldSkeleton width="w-40" />
-      <FieldSkeleton width="w-40" />
-    </div>
-
-    <div className="space-y-3">
-      <div className="flex gap-2">
+    <Stack spacing={1.5}>
+      <Stack direction="row" spacing={1}>
         {[...Array(4)].map((_, i) => (
-          <TextSkeleton key={i} width="flex-1 h-6" />
+          <Skeleton key={i} variant="text" height={24} sx={{ flex: 1 }} />
         ))}
-      </div>
-
+      </Stack>
       <GridSkeleton rows={8} cols={4} />
-    </div>
-  </div>)
-}
+    </Stack>
+  </Stack>
+);
