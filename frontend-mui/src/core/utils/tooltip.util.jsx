@@ -1,37 +1,51 @@
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { ArrowUpDown, HelpCircle } from 'lucide-react';
+import { Box, Tooltip } from '@mui/material';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
+import SwapVertIcon from '@mui/icons-material/SwapVert';
 
 export const Hint = (
   label,
   tip = '',
   sortable = false,
   icon = false,
-  opts = { side: 'top', align: 'center', className: '' }
+  opts = { side: 'top' }
 ) => {
   const isString = typeof label === 'string';
   const content = tip || (isString ? label : 'Info');
+  const title = `${content}${sortable ? ' (sortable)' : ''}`;
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
       {icon && label && <span>{label}</span>}
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {icon ? (
-            <span className="cursor-pointer text-muted-foreground hover:text-foreground">
-              <HelpCircle className="h-4 w-4" />
-            </span>
-          ) : (
-            <span className="cursor-pointer group inline-flex items-center">
-              {label} {sortable && <ArrowUpDown className="ml-2 h-4 w-4 text-bold" />}
-            </span>
-          )}
-        </TooltipTrigger>
-
-        <TooltipContent side={opts.side} align={opts.align} className={opts.className}>
-          <p className="text-sm text-center">{`${content}${sortable ? " (sortable)" : ""}`}</p>
-        </TooltipContent>
+      <Tooltip title={title} placement={opts.side || 'top'}>
+        {icon ? (
+          <Box
+            component="span"
+            sx={{
+              cursor: 'pointer',
+              color: 'text.secondary',
+              display: 'inline-flex',
+              alignItems: 'center',
+              '&:hover': { color: 'text.primary' },
+            }}
+          >
+            <HelpOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+          </Box>
+        ) : (
+          <Box
+            component="span"
+            sx={{
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.5,
+            }}
+          >
+            {label}
+            {sortable && <SwapVertIcon sx={{ fontSize: 16 }} />}
+          </Box>
+        )}
       </Tooltip>
-    </span>
+    </Box>
   );
 };

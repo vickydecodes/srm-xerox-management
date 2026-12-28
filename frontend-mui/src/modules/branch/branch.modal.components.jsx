@@ -1,27 +1,27 @@
-import { Button } from "@/components/ui/button";
 import {
-  DialogClose,
+  Button,
+  CircularProgress,
+  DialogActions,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  DialogContentText,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { useAsync } from "@/core/hooks/useAsync";
-import { useClearError } from "@/core/hooks/useClearError";
-import { useSubmit } from "@/core/hooks/useSubmit";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { branchCreateSchema, branchEditSchema } from "./branch.schema";
-import BranchForm from "./branch.form";
+  Stack,
+  Typography,
+} from '@mui/material';
+import { useAsync } from '@/core/hooks/useAsync';
+import { useClearError } from '@/core/hooks/useClearError';
+import { useSubmit } from '@/core/hooks/useSubmit';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { branchCreateSchema, branchEditSchema } from './branch.schema';
+import BranchForm from './branch.form';
 
 export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   const form = useForm({
     resolver: zodResolver(branchCreateSchema),
     defaultValues: {
-      code: "",
-      name: "",
+      code: '',
+      name: '',
       active: true,
     },
   });
@@ -37,36 +37,47 @@ export const Create = ({ submitFn = () => {}, closeModal = () => {} } = {}) => {
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Create Branch</DialogTitle>
-        <DialogDescription>Enter details of the branch</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Create Branch
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Enter details of the branch
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form className="grid gap-4 py-2" onSubmit={form.handleSubmit(onSubmit)}>
-          <BranchForm form={form} />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving the branch..">
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <BranchForm form={form} />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving the branch..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Create.isMui = true;
 
 export const Edit = ({ branch, submitFn = () => {}, closeModal = () => {} } = {}) => {
   const form = useForm({
     resolver: zodResolver(branchEditSchema),
     defaultValues: {
-      code: branch?.code || "",
-      name: branch?.name || "",
+      code: branch?.code || '',
+      name: branch?.name || '',
       active: branch?.active ?? true,
     },
   });
@@ -82,45 +93,56 @@ export const Edit = ({ branch, submitFn = () => {}, closeModal = () => {} } = {}
   });
 
   return (
-    <DialogContent className="w-xl">
-      <DialogHeader>
-        <DialogTitle>Edit Branch</DialogTitle>
-        <DialogDescription>Update details of {branch?.name}</DialogDescription>
-      </DialogHeader>
+    <>
+      <DialogTitle>
+        Edit Branch
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Update details of {branch?.name}
+        </Typography>
+      </DialogTitle>
 
-      <Form {...form}>
-        <form className="grid gap-4 py-2" onSubmit={form.handleSubmit(onSubmit)}>
-          <BranchForm form={form} />
-          {ErrorAlert}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button type="submit" loading={loading} loadingText="Saving the branch..">
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
-    </DialogContent>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <DialogContent dividers>
+          <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+            <BranchForm form={form} />
+            {ErrorAlert}
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button variant="outlined" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {loading ? 'Saving the branch..' : 'Save'}
+          </Button>
+        </DialogActions>
+      </form>
+    </>
   );
 };
+Edit.isMui = true;
 
 export const Delete = ({ id, name, closeModal = () => {}, onConfirm = () => {} }) => (
-  <DialogContent className="sm:max-w-[425px]">
-    <DialogHeader>
-      <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
-      <DialogDescription>
+  <>
+    <DialogTitle>Are you sure you want to delete {name}?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
         This will be stored as deleted, this branch record can be retrieved by Admin.
-      </DialogDescription>
-    </DialogHeader>
-
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
-        variant="destructive"
+        variant="contained"
+        color="error"
         onClick={() => {
           onConfirm(id);
           closeModal();
@@ -128,68 +150,68 @@ export const Delete = ({ id, name, closeModal = () => {}, onConfirm = () => {} }
       >
         Delete
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
-export const Erase = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> This operation is Permenent Delete. All the data related to this branch
-        will be lost.
-      </DialogDescription>
-    </DialogHeader>
+Delete.isMui = true;
 
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+export const Erase = ({ id, submitFn, closeModal }) => (
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> This operation is Permenent Delete. All the data related to this
+        branch will be lost.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="error"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="success"
       >
         Delete Permanently
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
-export const Retrieve = ({ id, submitFn, closeModal }) => (
-  <DialogContent className="sm:max-w-[425px] pe-10">
-    <DialogHeader>
-      <DialogTitle>Are you sure?</DialogTitle>
-      <DialogDescription>
-        <strong>Note:</strong> this operation is retrieve All the data related to this branch will be
-        back.
-      </DialogDescription>
-    </DialogHeader>
+Erase.isMui = true;
 
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>
-      </DialogClose>
+export const Retrieve = ({ id, submitFn, closeModal }) => (
+  <>
+    <DialogTitle>Are you sure?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        <strong>Note:</strong> this operation is retrieve All the data related to this branch will
+        be back.
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions sx={{ px: 3, pb: 2 }}>
+      <Button variant="outlined" onClick={closeModal}>
+        Cancel
+      </Button>
       <Button
+        variant="contained"
+        color="primary"
         onClick={() => {
           submitFn(id);
           closeModal();
         }}
-        variant="destructive"
       >
         Retrieve
       </Button>
-    </DialogFooter>
-  </DialogContent>
+    </DialogActions>
+  </>
 );
-export const ActiveStatus = ({
-  id, 
-  status,
-  submitFn,
-  closeModal,
-  exported, 
-}) => {
+Retrieve.isMui = true;
+
+export const ActiveStatus = ({ id, status, submitFn, closeModal, exported }) => {
   const actionLabel = status ? 'Deactivate' : 'Activate';
 
   const onConfirm = async () => {
@@ -200,11 +222,10 @@ export const ActiveStatus = ({
   };
 
   return (
-    <DialogContent className="sm:max-w-[425px] pe-10">
-      <DialogHeader>
-        <DialogTitle>{actionLabel} Branch</DialogTitle>
-
-        <DialogDescription>
+    <>
+      <DialogTitle>{actionLabel} Branch</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
           {status ? (
             <>
               This will <strong>deactivate</strong> the Branch.
@@ -218,24 +239,22 @@ export const ActiveStatus = ({
               The Branch will become available again.
             </>
           )}
-        </DialogDescription>
-      </DialogHeader>
-
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline" disabled={exported?.loading?.edit}>
-            Cancel
-          </Button>
-        </DialogClose>
-
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button variant="outlined" onClick={closeModal} disabled={exported?.loading?.edit}>
+          Cancel
+        </Button>
         <Button
-          variant={status ? 'destructive' : 'default'}
+          variant="contained"
+          color={status ? 'error' : 'primary'}
           onClick={onConfirm}
           disabled={exported?.loading?.edit}
         >
           {exported?.loading?.edit ? 'Updating...' : actionLabel}
         </Button>
-      </DialogFooter>
-    </DialogContent>
+      </DialogActions>
+    </>
   );
 };
+ActiveStatus.isMui = true;

@@ -1,30 +1,26 @@
-"use client";
-
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Controller } from 'react-hook-form';
+import { TextField } from '@mui/material';
 
 export default function BranchForm({ form }) {
-  const fields = ["code", "name"];
+  const fields = ['code', 'name'];
 
   return (
     <>
-      {fields.map((field) => (
-        <FormField
-          key={field}
+      {fields.map((fieldName) => (
+        <Controller
+          key={fieldName}
           control={form.control}
-          name={field}
-          render={({ field: f }) => (
-            <FormItem>
-              <FormLabel>{field.charAt(0).toUpperCase() + field.slice(1)}</FormLabel>
-              <FormControl>
-                <Input placeholder={`Enter ${field}`} {...f} />
-              </FormControl>
-            </FormItem>
+          name={fieldName}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              label={fieldName.charAt(0).toUpperCase() + fieldName.slice(1)}
+              placeholder={`Enter ${fieldName}`}
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error?.message}
+            />
           )}
         />
       ))}

@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Alert, AlertTitle } from '@/components/ui/alert';
-import { AlertCircleIcon } from 'lucide-react';
+import { Alert } from '@mui/material';
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.';
 
@@ -27,17 +26,11 @@ export function useAsync(actionFn) {
     [actionFn]
   );
 
- const ErrorAlert = error ? (
-  <Alert
-    variant="destructive"
-    className="flex items-center gap-2 bg-destructive/10 border border-destructive/30"
-  >
-    <AlertCircleIcon className="h-4 w-4 shrink-0" />
-    <AlertTitle className="m-0 line-clamp-none text-sm font-medium leading-snug">
+  const ErrorAlert = error ? (
+    <Alert severity="error" variant="outlined" sx={{ alignItems: 'center' }}>
       {error}
-    </AlertTitle>
-  </Alert>
-) : null;
+    </Alert>
+  ) : null;
 
   return {
     run,

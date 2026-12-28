@@ -1,14 +1,6 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal } from "lucide-react";
-import { Hint } from "@/core/utils/tooltip.util";
+import { Chip } from '@mui/material';
+import { RowActionsMenu } from '@/components/common/RowActionsMenu';
+import { Hint } from '@/core/utils/tooltip.util';
 
 export const useBranchColumns = (branches) => {
   return [
@@ -25,13 +17,18 @@ export const useBranchColumns = (branches) => {
     {
       accessorKey: 'active',
       header: () => Hint('Status', 'Whether the branch is active'),
-      cell: ({ row }) => (
-        <Badge variant={row.getValue('active') ? 'default' : 'outline'}>
-          {row.getValue('active') ? 'Active' : 'Inactive'}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const isActive = Boolean(row.getValue('active'));
+        return (
+          <Chip
+            size="small"
+            label={isActive ? 'Active' : 'Inactive'}
+            color={isActive ? 'primary' : 'default'}
+            variant={isActive ? 'filled' : 'outlined'}
+          />
+        );
+      },
     },
-
     {
       accessorKey: 'actions',
       header: () => Hint('Actions', 'More actions'),
@@ -40,47 +37,36 @@ export const useBranchColumns = (branches) => {
         const isErased = Boolean(branch.deletedAt);
 
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => branches.openEdit(branch)}>
-                Edit
-              </DropdownMenuItem>
-
-              <DropdownMenuItem
-                onClick={() => branches.openActiveStatus(branch._id, branch.active)}
-              >
-                {branch.active ? 'Deactivate' : 'Activate'}
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator />
-
-              {isErased ? (
-                <DropdownMenuItem onClick={() => branches.openRetrieve(branch._id)}>
-                  Retrieve
-                </DropdownMenuItem>
-              ) : (
-                <>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => branches.openDelete(branch._id, branch.name)}
-                  >
-                    Delete
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => branches.openErase(branch._id)}
-                  >
-                    Erase Permanently
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowActionsMenu
+            items={[
+              {
+                label: 'Edit',
+                onClick: () => branches.openEdit(branch),
+              },
+              {
+                label: branch.active ? 'Deactivate' : 'Activate',
+                onClick: () => branches.openActiveStatus(branch._id, branch.active),
+              },
+              isErased
+                ? {
+                    label: 'Retrieve',
+                    dividerBefore: true,
+                    onClick: () => branches.openRetrieve(branch._id),
+                  }
+                : {
+                    label: 'Delete',
+                    color: 'error',
+                    dividerBefore: true,
+                    onClick: () => branches.openDelete(branch._id, branch.name),
+                  },
+              {
+                label: 'Erase Permanently',
+                color: 'error',
+                hidden: isErased,
+                onClick: () => branches.openErase(branch._id),
+              },
+            ]}
+          />
         );
       },
     },
