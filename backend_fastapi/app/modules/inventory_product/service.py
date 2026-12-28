@@ -1,0 +1,214 @@
+from datetime import datetime, timezone
+from typing import Any
+from sqlalchemy import asc, desc, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.constants.roles import Role
+from app.modules.inventory_product.models import Inventory, InventoryProduct
+from app.modules.product.models import Product
+
+
+def serialize_inventory_product(
+    ip: InventoryProduct,
+    inv_obj: Inventory | None = None,
+    prod_obj: Product | None = None,
+) -> dict[str, Any]:
+    inv_val: Any = ip.inventory
+    if inv_obj is not None:
+        inv_val = {"_id": inv_obj.id, "id": inv_obj.id, "name": inv_obj.name}
+    prod_val: Any = ip.product
+    if prod_obj is not None:
+        prod_val = {
+            "_id": prod_obj.id,
+            "id": prod_obj.id,
+            "name": prod_obj.name,
+            "code": prod_obj.code,
+            "variants": prod_obj.variants or [],
+        }
+    return {
+        "_id": ip.id,
+        "id": ip.id,
+        "quantity": float(ip.quantity or 0),
+        "price": float(ip.price or 0),
+        "active": ip.active,
+        "deleted": ip.deleted,
+        "deletedAt": ip.deletedAt.isoformat() if ip.deletedAt else None,
+        "inventory": inv_val,
+        "product": prod_val,
+        "variant": ip.variant,
+        "createdAt": ip.createdAt.isoformat() if ip.createdAt else None,
+        "updatedAt": ip.updatedAt.isoformat() if ip.updatedAt else None,
+    }
+
+
+async def enhance_inventory_products(
+    db: AsyncSession, items: list[InventoryProduct]
+) -> list[dict[str, Any]]:
+    inv_ids = {i.inventory for i in items if i.inventory}
+    prod_ids = {i.product for i in items if i.product}
+
+    inv_map: dict[str, Inventory] = {}
+    if inv_ids:
+        rows = (await db.execute(select(Inventory).where(Inventory.id.in_(list(inv_ids))))).scalars().all()
+        inv_map = {r.id: r for r in rows}
+
+    prod_map: dict[str, Product] = {}
+    if prod_ids:
+        rows = (await db.execute(select(Product).where(Product.id.in_(list(prod_ids))))).scalars().all()
+        prod_map = {r.id: r for r in rows}
+
+    return [
+        serialize_inventory_product(
+            i,
+            inv_map.get(i.inventory) if i.inventory else None,
+            prod_map.get(i.product) if i.product else None,
+        )
+        for i in items
+    ]
+
+
+async def _default_inventory_id(db: AsyncSession) -> str:
+    row = (
+        await db.execute(select(Inventory).where(Inventory.deleted.is_(False)).limit(1))
+    ).scalar_one_or_none()
+    if row:
+        return row.id
+    inv = Inventory(name="Main Central Store")
+    db.add(inv)
+    await db.commit()
+    await db.refresh(inv)
+    return inv.id
+
+
+async def create_inventory_product(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
+    inv_id = data.get("inventory") or await _default_inventory_id(db)
+    ip = InventoryProduct(
+        inventory=inv_id,
+        product=data["product"],
+        variant=data.get("variant"),
+        quantity=float(data.get("quantity", 0)),
+        price=float(data.get("price", 0)),
+    )
+    db.add(ip)
+    await db.commit()
+    await db.refresh(ip)
+    return (await enhance_inventory_products(db, [ip]))[0]
+
+
+async def get_all_inventory_products(
+    db: AsyncSession,
+    *,
+    role: str | None,
+    page: int = 1,
+    limit: int = 10,
+    search: str | None = None,
+    sort_by: str | None = None,
+    order: str = "desc",
+    inventory: str | None = None,
+    product: str | None = None,
+    active: bool | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    is_privileged = role in (Role.SUPER_ADMIN.value, Role.STAFF.value, Role.SHOP_ADMIN.value)
+    stmt = select(InventoryProduct)
+    count_stmt = select(func.count()).select_from(InventoryProduct)
+    conditions = [InventoryProduct.deleted.is_(False)]
+
+    if inventory:
+        conditions.append(InventoryProduct.inventory == inventory)
+    if product:
+        conditions.append(InventoryProduct.product == product)
+    if not is_privileged:
+        conditions.append(InventoryProduct.active.is_(True))
+    elif active is not None:
+        conditions.append(InventoryProduct.active.is_(active))
+
+    if search:
+        term = f"%{search.strip()}%"
+        matched_prod_ids = (
+            await db.execute(select(Product.id).where(Product.name.ilike(term)))
+        ).scalars().all()
+        conditions.append(InventoryProduct.product.in_(list(matched_prod_ids) or ["__NONE__"]))
+
+    stmt = stmt.where(*conditions)
+    count_stmt = count_stmt.where(*conditions)
+    total = (await db.execute(count_stmt)).scalar() or 0
+
+    sort_col_name = sort_by if (sort_by and hasattr(InventoryProduct, sort_by)) else "createdAt"
+    sort_col = getattr(InventoryProduct, sort_col_name)
+    stmt = stmt.order_by(asc(sort_col) if str(order).lower() == "asc" else desc(sort_col))
+    stmt = stmt.offset((max(1, page) - 1) * max(1, min(limit, 200))).limit(max(1, min(limit, 200)))
+
+    items = list((await db.execute(stmt)).scalars().all())
+    return await enhance_inventory_products(db, items), total
+
+
+async def get_inventory_product_by_id(db: AsyncSession, ip_id: str) -> InventoryProduct | None:
+    return (
+        await db.execute(select(InventoryProduct).where(InventoryProduct.id == ip_id))
+    ).scalar_one_or_none()
+
+
+async def update_inventory_product(
+    db: AsyncSession, ip_id: str, data: dict[str, Any]
+) -> dict[str, Any] | None:
+    ip = await get_inventory_product_by_id(db, ip_id)
+    if not ip:
+        return None
+    for k, v in data.items():
+        if v is not None and hasattr(ip, k):
+            setattr(ip, k, v)
+    ip.updatedAt = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(ip)
+    return (await enhance_inventory_products(db, [ip]))[0]
+
+
+async def remove_inventory_product(db: AsyncSession, ip_id: str) -> dict[str, Any] | None:
+    ip = await get_inventory_product_by_id(db, ip_id)
+    if not ip:
+        return None
+    ip.active = False
+    ip.deleted = True
+    ip.deletedAt = datetime.now(timezone.utc)
+    ip.updatedAt = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(ip)
+    return (await enhance_inventory_products(db, [ip]))[0]
+
+
+async def retrieve_inventory_product(db: AsyncSession, ip_id: str) -> dict[str, Any] | None:
+    ip = await get_inventory_product_by_id(db, ip_id)
+    if not ip:
+        return None
+    ip.active = True
+    ip.deleted = False
+    ip.deletedAt = None
+    ip.updatedAt = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(ip)
+    return (await enhance_inventory_products(db, [ip]))[0]
+
+
+async def set_inventory_product_active_status(
+    db: AsyncSession, ip_id: str, active: bool
+) -> dict[str, Any] | None:
+    ip = await get_inventory_product_by_id(db, ip_id)
+    if not ip:
+        return None
+    ip.active = active
+    if active:
+        ip.deleted = False
+        ip.deletedAt = None
+    ip.updatedAt = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(ip)
+    return (await enhance_inventory_products(db, [ip]))[0]
+
+
+async def erase_inventory_product(db: AsyncSession, ip_id: str) -> InventoryProduct | None:
+    ip = await get_inventory_product_by_id(db, ip_id)
+    if not ip:
+        return None
+    await db.delete(ip)
+    await db.commit()
+    return ip
