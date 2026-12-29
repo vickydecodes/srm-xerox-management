@@ -10,6 +10,6 @@ export const enhanceCreditPayment = (
   return enhanceDoc(
     CreditPaymentModel,
     creditPayment,
-    []
+    ['department', 'paidBy', 'bills']
   );
 };

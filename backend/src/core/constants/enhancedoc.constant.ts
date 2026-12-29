@@ -6,9 +6,63 @@ const REF_DELEGATE_MAP: Record<string, string> = {
   approver: 'user',
   paidBy: 'user',
   product: 'product',
+  bills: 'bill',
 };
 
+const stripSensitiveUserFields = (user: any) => {
+  if (!user || typeof user !== 'object') return user;
+  const { password: _password, ...safeUser } = user;
+  return { ...safeUser, _id: safeUser._id || safeUser.id };
+};
+
+async function batchFetchBills(ids: string[]) {
+  const map = new Map<string, any>();
+  const uniqueIds = [...new Set(ids)].filter(Boolean);
+  if (!uniqueIds.length) return map;
+
+  const rows = await prisma.bill.findMany({
+    where: { id: { in: uniqueIds } },
+    include: {
+      items: true,
+      createdByObj: true,
+      branchObj: true,
+      departmentObj: true,
+      orderObj: true,
+      eventOrderObj: true,
+      xeroxOrderObj: true,
+    },
+  });
+
+  for (const row of rows) {
+    const {
+      createdByObj,
+      branchObj,
+      departmentObj,
+      orderObj,
+      eventOrderObj,
+      xeroxOrderObj,
+      ...rest
+    } = row as any;
+
+    map.set(row.id, {
+      ...rest,
+      _id: row.id,
+      createdBy: createdByObj ? stripSensitiveUserFields(createdByObj) : rest.createdBy,
+      branch: branchObj ? { ...branchObj, _id: branchObj.id } : rest.branch,
+      department: departmentObj ? { ...departmentObj, _id: departmentObj.id } : rest.department,
+      order: orderObj ? { ...orderObj, _id: orderObj.id } : rest.order,
+      eventOrder: eventOrderObj ? { ...eventOrderObj, _id: eventOrderObj.id } : rest.eventOrder,
+      xeroxOrder: xeroxOrderObj ? { ...xeroxOrderObj, _id: xeroxOrderObj.id } : rest.xeroxOrder,
+    });
+  }
+
+  return map;
+}
+
 async function batchFetch(delegateName: string, ids: string[]) {
+  if (delegateName === 'bill') {
+    return batchFetchBills(ids);
+  }
   const delegate = (prisma as any)[delegateName];
   const map = new Map<string, any>();
   if (!delegate) return map;
@@ -17,7 +71,10 @@ async function batchFetch(delegateName: string, ids: string[]) {
   if (!uniqueIds.length) return map;
 
   const rows = await delegate.findMany({ where: { id: { in: uniqueIds } } });
-  for (const row of rows) map.set(row.id, { ...row, _id: row.id });
+  for (const row of rows) {
+    const cleanRow = delegateName === 'user' ? stripSensitiveUserFields(row) : row;
+    map.set(row.id, { ...cleanRow, _id: row.id });
+  }
   return map;
 }
 
@@ -34,6 +91,24 @@ export async function enhanceDoc(model: any, doc: any, refs: string[], options?:
       const map = await batchFetch(delegateName, [q[ref]]);
       const item = map.get(q[ref]);
       if (item) q[ref] = item;
+    }),
+  );
+
+  // --- top-level array of ID refs (e.g. CreditPayment.bills: string[]) ---
+  const arrayRefs = refs.filter(
+    (ref) =>
+      !ref.includes('.') &&
+      Array.isArray(q[ref]) &&
+      q[ref].some((entry: any) => typeof entry === 'string'),
+  );
+  await Promise.all(
+    arrayRefs.map(async (ref) => {
+      const delegateName = REF_DELEGATE_MAP[ref] ?? ref;
+      const stringIds = q[ref].filter((entry: any) => typeof entry === 'string');
+      const map = await batchFetch(delegateName, stringIds);
+      q[ref] = q[ref].map((entry: any) =>
+        typeof entry === 'string' ? map.get(entry) ?? entry : entry,
+      );
     }),
   );
 

@@ -533,7 +533,7 @@ Create.maxWidth = 'md';
 
 export const ViewBills = ({ closeModal, payment }) => {
   const { openModal } = useUI();
-  const formatCurrency = (amt) => `${(amt || 0).toLocaleString()} INR`;
+  const formatCurrency = (amt) => `${(Number(amt) || 0).toLocaleString()} INR`;
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString('en-IN', {
@@ -545,22 +545,43 @@ export const ViewBills = ({ closeModal, payment }) => {
     });
   };
 
-  const billsTotal = payment?.bills?.reduce((s, b) => s + (b.total || 0), 0) || 0;
-  const excess = Math.max(0, (payment?.amount || 0) - billsTotal);
+  const billItems = Array.isArray(payment?.bills) ? payment.bills : [];
+  const billsTotal = billItems.reduce(
+    (s, b) => s + (typeof b === 'object' && b !== null ? Number(b.total) || 0 : 0),
+    0
+  );
+  const excess = Math.max(0, (Number(payment?.amount) || 0) - billsTotal);
+  const departmentName =
+    typeof payment?.department === 'object'
+      ? payment?.department?.name || 'Unknown Department'
+      : payment?.department || 'Unknown Department';
+  const paidByName =
+    typeof payment?.paidBy === 'object'
+      ? payment?.paidBy?.name || payment?.paidBy?.login_id || '-'
+      : payment?.paidBy || '-';
+  const methodLabel =
+    payment?.paymentMethod === 'OTHER' && payment?.otherPaymentMethod
+      ? payment.otherPaymentMethod.toUpperCase()
+      : payment?.paymentMethod || '-';
 
   return (
     <>
       <DialogTitle>
-        <Stack direction="row" alignItems="center" spacing={1}>
-          <ApartmentOutlinedIcon color="primary" />
-          <Typography variant="h6" fontWeight={800}>
-            Settlement Details: {payment?.department?.name}
-          </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <ApartmentOutlinedIcon color="primary" />
+            <Typography variant="h6" fontWeight={800}>
+              Settlement Details: {departmentName}
+            </Typography>
+          </Stack>
+          {payment?.paymentMethod && (
+            <Chip size="small" label={methodLabel} variant="outlined" />
+          )}
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           Cleared on {formatDate(payment?.date || payment?.createdAt)} by{' '}
           <Box component="span" fontWeight={600} color="text.primary">
-            {payment?.paidBy?.name}
+            {paidByName}
           </Box>
           .
         </Typography>
@@ -612,40 +633,64 @@ export const ViewBills = ({ closeModal, payment }) => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {payment?.bills && payment.bills.length > 0 ? (
-                  payment.bills.map((bill) => (
-                    <TableRow key={bill._id}>
-                      <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.75rem' }}>
-                        {bill.code}
-                      </TableCell>
-                      <TableCell sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                        {formatDate(bill.createdAt)}
-                      </TableCell>
-                      <TableCell sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                        {bill.createdBy?.name || 'Staff'}
-                      </TableCell>
-                      <TableCell>
-                        <Chip size="small" color="success" variant="outlined" label={bill.status} />
-                      </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>
-                        {formatCurrency(bill.total)}
-                      </TableCell>
-                      <TableCell align="center">
-                        <Tooltip title="View Bill Details">
-                          <IconButton
+                {billItems.length > 0 ? (
+                  billItems.map((bill, idx) => {
+                    const isBillObj = typeof bill === 'object' && bill !== null;
+                    const billId = isBillObj ? bill._id || bill.id || idx : bill;
+                    const createdByName =
+                      isBillObj && typeof bill.createdBy === 'object' && bill.createdBy !== null
+                        ? bill.createdBy.name || bill.createdBy.login_id || 'Staff'
+                        : 'Staff';
+                    const billStatus = isBillObj ? bill.status || 'UNKNOWN' : 'ID ONLY';
+
+                    return (
+                      <TableRow key={billId}>
+                        <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.75rem' }}>
+                          {isBillObj ? bill.code || '-' : String(bill)}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                          {isBillObj ? formatDate(bill.createdAt) : '-'}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                          {createdByName}
+                        </TableCell>
+                        <TableCell>
+                          <Chip
                             size="small"
-                            color="primary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openModal(billModals.view, { bill });
-                            }}
-                          >
-                            <VisibilityOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                            color={
+                              billStatus === 'PAID'
+                                ? 'success'
+                                : billStatus === 'CANCELLED'
+                                  ? 'error'
+                                  : 'warning'
+                            }
+                            variant="outlined"
+                            label={billStatus}
+                          />
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>
+                          {formatCurrency(isBillObj ? bill.total : 0)}
+                        </TableCell>
+                        <TableCell align="center">
+                          {isBillObj && (
+                            <Tooltip title="View Bill Details">
+                              <IconButton
+                                size="small"
+                                color="primary"
+                                aria-label={`View bill ${bill.code || idx + 1}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openModal(billModals.view, { bill });
+                                }}
+                              >
+                                <VisibilityOutlinedIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
