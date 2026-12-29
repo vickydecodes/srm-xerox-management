@@ -36,9 +36,12 @@ export const useStaffModule = (exported) => {
   };
 
   const openResetPassword = (staff) => {
+    const staffId = staff._id || staff.id;
     return openModal(modals.resetPassword, {
-      staff,
-      submitFn: (formData) => adminResetPassword(staff._id, formData),
+      id: staffId,
+      name: staff.name,
+      submitFn: (targetId, newPassword) =>
+        adminResetPassword(targetId, ROLE, newPassword),
       exported,
     });
   };

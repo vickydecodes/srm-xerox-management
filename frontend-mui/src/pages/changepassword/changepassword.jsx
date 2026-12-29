@@ -109,9 +109,11 @@ export default function ChangePassword() {
                           </ListItemIcon>
                           <ListItemText
                             primary={rule.label}
-                            primaryTypographyProps={{
-                              variant: 'body2',
-                              color: isValid ? 'success.main' : 'text.secondary',
+                            slotProps={{
+                              primary: {
+                                variant: 'body2',
+                                color: isValid ? 'success.main' : 'text.secondary',
+                              },
                             }}
                           />
                         </ListItem>

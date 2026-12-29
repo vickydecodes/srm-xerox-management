@@ -52,8 +52,9 @@ export const useManagerModule = (exported) => {
   };
 
   const openResetPassword = (admin) => {
+    const adminId = admin._id || admin.id;
     return openModal(modals.resetPassword, {
-      id: admin._id,
+      id: adminId,
       name: admin.name,
       submitFn: (targetId, newPassword) =>
         adminResetPassword(targetId, ROLE, newPassword),

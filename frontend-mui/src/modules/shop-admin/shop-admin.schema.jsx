@@ -20,7 +20,10 @@ export const shopAdminEditSchema = z.object({
 
 export const resetPasswordSchema = z
   .object({
-    newPassword: z.string().min(6, { error: 'Password must be at least 6 characters' }),
+    newPassword: z
+      .string()
+      .min(6, { error: 'Password must be at least 6 characters' })
+      .max(64, { error: 'Password is too long' }),
     confirmPassword: z.string().min(1, { error: 'Please confirm the new password' }),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
