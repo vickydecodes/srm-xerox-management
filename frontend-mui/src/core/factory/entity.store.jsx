@@ -1,7 +1,44 @@
-import { create } from 'zustand';
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Lightweight Zustand-compatible store factory backed by React's useSyncExternalStore.
+ */
+export const createStore = (initializer) => {
+  const listeners = new Set();
+  let state;
+
+  const set = (partial) => {
+    const next = typeof partial === 'function' ? partial(state) : partial;
+    if (next && typeof next === 'object') {
+      state = { ...state, ...next };
+      listeners.forEach((listener) => listener());
+    }
+  };
+
+  const get = () => state;
+  const subscribe = (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+
+  state = initializer(set, get);
+
+  const useStore = (selector = (s) => s) =>
+    useSyncExternalStore(
+      subscribe,
+      () => selector(state),
+      () => selector(state)
+    );
+
+  useStore.getState = get;
+  useStore.setState = set;
+  useStore.subscribe = subscribe;
+
+  return useStore;
+};
 
 export const createEntityStore = () => {
-  return create((set) => ({
+  return createStore((set) => ({
     list: [],
     current: null,
 

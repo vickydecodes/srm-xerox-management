@@ -1,10 +1,10 @@
-import { create } from 'zustand';
+import { createStore } from '@/core/factory/entity.store';
 import { apiRequest } from '@/core/api/api.request';
 import { apiurls } from '@/core/api/api.urls';
 import { notify as toast } from '@/core/contexts/toast.context';
 import handleApiError from '@/core/errors/error.handler';
 
-export const useSettingStore = create((set) => ({
+export const useSettingStore = createStore((set) => ({
   config: null,
   loading: false,
 

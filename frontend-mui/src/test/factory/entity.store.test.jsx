@@ -10,14 +10,14 @@
  */
 
 import { describe, test, expect, beforeEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
 import { createEntityStore } from '@/core/factory/entity.store';
 
 describe('createEntityStore', () => {
   let useStore;
 
   beforeEach(() => {
-    // Fresh store instance per test — zustand stores are singletons once
-    // created, so re-creating avoids state leaking across tests.
+    // Fresh store instance per test to avoid state leaking across tests.
     useStore = createEntityStore();
   });
 
@@ -203,6 +203,40 @@ describe('createEntityStore', () => {
       useStore.getState().setCurrent({ _id: '1' });
       useStore.getState().clearCurrent();
       expect(useStore.getState().current).toBeNull();
+    });
+  });
+
+  describe('useSyncExternalStore React hook subscription', () => {
+    test('re-renders subscribed components when state updates and supports selectors', () => {
+      function CounterView() {
+        const list = useStore((s) => s.list);
+        const loading = useStore((s) => s.loading.global);
+        return (
+          <div>
+            <span data-testid="count">{list.length}</span>
+            <span data-testid="loading">{String(loading)}</span>
+          </div>
+        );
+      }
+
+      const { unmount } = render(<CounterView />);
+      expect(screen.getByTestId('count')).toHaveTextContent('0');
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+
+      act(() => {
+        useStore.getState().startLoading('getAll');
+        useStore.getState().add({ _id: '1', name: 'Sample' });
+      });
+
+      expect(screen.getByTestId('count')).toHaveTextContent('1');
+      expect(screen.getByTestId('loading')).toHaveTextContent('true');
+
+      act(() => {
+        useStore.getState().stopLoading('getAll');
+      });
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+
+      unmount();
     });
   });
 });

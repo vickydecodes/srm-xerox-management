@@ -1,9 +1,9 @@
-import { create } from 'zustand';
+import { createStore } from '@/core/factory/entity.store';
 import { apiRequest } from '@/core/api/api.request';
 import { apiurls } from '@/core/api/api.urls';
 import handleApiError from '@/core/errors/error.handler';
 
-export const useDashboardStore = create((set) => ({
+export const useDashboardStore = createStore((set) => ({
   data: null,
   loading: false,
 
