@@ -1,11 +1,12 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String
 from app.config.database import Base
 
 
 class User(Base):
     __tablename__ = "User"
+    __table_args__ = (Index("ix_user_branch", "branch"),)
 
     id = Column("_id", String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String, nullable=False)

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, String
+from sqlalchemy import Boolean, Column, DateTime, Float, Index, String
 from app.config.database import Base
 
 
@@ -18,6 +18,7 @@ class Inventory(Base):
 
 class InventoryProduct(Base):
     __tablename__ = "InventoryProduct"
+    __table_args__ = (Index("ix_inventory_product_inv_prod", "inventory", "product"),)
 
     id = Column("_id", String, primary_key=True, default=lambda: str(uuid.uuid4()))
     quantity = Column(Float, default=0.0, nullable=False)

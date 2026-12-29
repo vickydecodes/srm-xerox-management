@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import Boolean, DateTime, Float, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config.database import Base
@@ -12,6 +12,12 @@ def _utcnow() -> datetime:
 
 class Bill(Base):
     __tablename__ = "Bill"
+    __table_args__ = (
+        Index("ix_bill_deleted_created_at", "deleted", "createdAt"),
+        Index("ix_bill_shop", "shop"),
+        Index("ix_bill_branch", "branch"),
+        Index("ix_bill_department_status", "department", "status"),
+    )
 
     id: Mapped[str] = mapped_column("_id", String, primary_key=True, default=lambda: str(uuid.uuid4()))
     code: Mapped[str] = mapped_column(String, nullable=False)
@@ -43,6 +49,7 @@ class Bill(Base):
 
 class BillItem(Base):
     __tablename__ = "BillItem"
+    __table_args__ = (Index("ix_bill_item_bill", "bill"),)
 
     id: Mapped[str] = mapped_column("_id", String, primary_key=True, default=lambda: str(uuid.uuid4()))
     type: Mapped[str] = mapped_column(String, nullable=False)

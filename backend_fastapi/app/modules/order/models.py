@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import Boolean, DateTime, Float, JSON, String
+from sqlalchemy import Boolean, DateTime, Float, Index, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config.database import Base
@@ -12,6 +12,11 @@ def _utcnow() -> datetime:
 
 class Order(Base):
     __tablename__ = "Order"
+    __table_args__ = (
+        Index("ix_order_deleted_created_at", "deleted", "createdAt"),
+        Index("ix_order_branch_status", "branch", "status"),
+        Index("ix_order_department", "department"),
+    )
 
     _id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     code: Mapped[str | None] = mapped_column(String, nullable=True)

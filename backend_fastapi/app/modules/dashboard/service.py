@@ -7,10 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.bill.models import Bill, BillItem
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
-from app.modules.inventory_product.models import InventoryProduct
 from app.modules.order.models import Order
-from app.modules.product.models import Product
-from app.modules.service.models import Service
 from app.modules.user.models import User
 
 
@@ -45,17 +42,231 @@ def _date_bounds(
     return start, end
 
 
-async def _load_bills_with_items(
+def _bill_scope_sql(
+    *,
+    branch_id: str | None = None,
+    department_id: str | None = None,
+    user_id: str | None = None,
+    created_by_ids: list[str] | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    alias: str = "b",
+) -> tuple[str, dict[str, Any]]:
+    clauses = [f"{alias}.deleted = false"]
+    params: dict[str, Any] = {}
+    if branch_id is not None:
+        clauses.append(f"{alias}.branch = :branch_id")
+        params["branch_id"] = branch_id
+    if department_id is not None:
+        clauses.append(f"{alias}.department = :department_id")
+        params["department_id"] = department_id
+    if user_id is not None:
+        clauses.append(f'{alias}."createdBy" = :user_id')
+        params["user_id"] = user_id
+    if created_by_ids is not None:
+        clauses.append(f'{alias}."createdBy" = ANY(:created_by_ids)')
+        params["created_by_ids"] = created_by_ids
+    if start is not None:
+        clauses.append(f'{alias}."createdAt" >= :start_dt')
+        params["start_dt"] = start
+    if end is not None:
+        clauses.append(f'{alias}."createdAt" <= :end_dt')
+        params["end_dt"] = end
+    return " AND ".join(clauses), params
+
+
+async def _aggregate_bills(
+    db: AsyncSession,
+    *,
+    branch_id: str | None = None,
+    department_id: str | None = None,
+    user_id: str | None = None,
+    created_by_ids: list[str] | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    include_payment_methods: bool = False,
+    include_status: bool = False,
+    include_top_items: bool = False,
+    include_branch_revenue: bool = False,
+    include_department_revenue: bool = False,
+) -> dict[str, Any]:
+    where_sql, params = _bill_scope_sql(
+        branch_id=branch_id,
+        department_id=department_id,
+        user_id=user_id,
+        created_by_ids=created_by_ids,
+        start=start,
+        end=end,
+    )
+
+    # 1. Core totals (all bills vs PAID bills)
+    totals_row = (
+        await db.execute(
+            text(
+                f'SELECT '
+                f'COUNT(*) AS total_bills, '
+                f"COUNT(*) FILTER (WHERE b.status = 'PAID') AS total_paid_bills, "
+                f"COALESCE(SUM(b.total) FILTER (WHERE b.status = 'PAID'), 0.0) AS total_revenue "
+                f'FROM "Bill" b WHERE {where_sql}'
+            ),
+            params,
+        )
+    ).mappings().one()
+
+    # 2. Monthly revenue (PAID, last 6 months, ascending)
+    monthly_rows = (
+        await db.execute(
+            text(
+                f'SELECT '
+                f'EXTRACT(YEAR FROM b."createdAt")::int AS year, '
+                f'EXTRACT(MONTH FROM b."createdAt")::int AS month, '
+                f'COALESCE(SUM(b.total), 0.0) AS revenue, '
+                f'COUNT(*)::int AS count '
+                f'FROM "Bill" b '
+                f"WHERE {where_sql} AND b.status = 'PAID' "
+                f"GROUP BY year, month "
+                f"ORDER BY year DESC, month DESC "
+                f"LIMIT 6"
+            ),
+            params,
+        )
+    ).mappings().all()
+    monthly = [
+        {
+            "year": int(r["year"]),
+            "month": int(r["month"]),
+            "revenue": float(r["revenue"] or 0.0),
+            "count": int(r["count"] or 0),
+        }
+        for r in reversed(monthly_rows)
+    ]
+
+    out: dict[str, Any] = {
+        "totalBills": int(totals_row["total_bills"] or 0),
+        "totalPaidBills": int(totals_row["total_paid_bills"] or 0),
+        "totalRevenue": float(totals_row["total_revenue"] or 0.0),
+        "monthlyRevenue": monthly,
+    }
+
+    if include_payment_methods:
+        pm_rows = (
+            await db.execute(
+                text(
+                    f"SELECT COALESCE(b.\"paymentMethod\", 'UNKNOWN') AS method, "
+                    f"COUNT(*)::int AS count, "
+                    f"COALESCE(SUM(b.total), 0.0) AS amount "
+                    f'FROM "Bill" b '
+                    f"WHERE {where_sql} AND b.status = 'PAID' "
+                    f"GROUP BY method"
+                ),
+                params,
+            )
+        ).mappings().all()
+        out["paymentMethods"] = [
+            {"method": r["method"], "count": int(r["count"]), "amount": float(r["amount"] or 0.0)}
+            for r in pm_rows
+        ]
+
+    if include_status:
+        st_rows = (
+            await db.execute(
+                text(
+                    f"SELECT COALESCE(b.status, 'UNKNOWN') AS status, "
+                    f"COUNT(*)::int AS count, "
+                    f"COALESCE(SUM(b.total), 0.0) AS amount "
+                    f'FROM "Bill" b '
+                    f"WHERE {where_sql} "
+                    f"GROUP BY status"
+                ),
+                params,
+            )
+        ).mappings().all()
+        out["billsByStatus"] = [
+            {"_id": r["status"], "count": int(r["count"]), "amount": float(r["amount"] or 0.0)}
+            for r in st_rows
+        ]
+
+    if include_top_items:
+        ti_rows = (
+            await db.execute(
+                text(
+                    f"SELECT COALESCE(bi.name, 'Unknown item') AS name, "
+                    f"COALESCE(SUM(bi.quantity), 0)::int AS count, "
+                    f"COALESCE(SUM(COALESCE(bi.total, bi.quantity * bi.price)), 0.0) AS revenue "
+                    f'FROM "BillItem" bi '
+                    f'JOIN "Bill" b ON b."_id" = bi.bill '
+                    f"WHERE {where_sql} AND b.status = 'PAID' "
+                    f"GROUP BY name "
+                    f"ORDER BY count DESC "
+                    f"LIMIT 10"
+                ),
+                params,
+            )
+        ).mappings().all()
+        out["topItems"] = [
+            {"_id": r["name"], "count": int(r["count"]), "revenue": float(r["revenue"] or 0.0)}
+            for r in ti_rows
+        ]
+
+    if include_branch_revenue:
+        br_rows = (
+            await db.execute(
+                text(
+                    f"SELECT b.branch AS id, "
+                    f"COALESCE(br.name, 'Unknown Branch') AS name, "
+                    f"COALESCE(SUM(b.total), 0.0) AS total, "
+                    f"COUNT(*)::int AS count "
+                    f'FROM "Bill" b '
+                    f'LEFT JOIN "Branch" br ON br."_id" = b.branch '
+                    f"WHERE {where_sql} AND b.status = 'PAID' AND b.branch IS NOT NULL "
+                    f"GROUP BY b.branch, br.name "
+                    f"ORDER BY total DESC"
+                ),
+                params,
+            )
+        ).mappings().all()
+        out["branchRevenue"] = [
+            {"_id": r["id"], "name": r["name"], "total": float(r["total"] or 0.0), "count": int(r["count"])}
+            for r in br_rows
+        ]
+
+    if include_department_revenue:
+        dp_rows = (
+            await db.execute(
+                text(
+                    f"SELECT b.department AS id, "
+                    f"COALESCE(d.name, 'Unknown Department') AS name, "
+                    f"COALESCE(SUM(b.total), 0.0) AS total, "
+                    f"COUNT(*)::int AS count "
+                    f'FROM "Bill" b '
+                    f'LEFT JOIN "Department" d ON d."_id" = b.department '
+                    f"WHERE {where_sql} AND b.status = 'PAID' AND b.department IS NOT NULL "
+                    f"GROUP BY b.department, d.name "
+                    f"ORDER BY total DESC"
+                ),
+                params,
+            )
+        ).mappings().all()
+        out["departmentRevenue"] = [
+            {"_id": r["id"], "name": r["name"], "total": float(r["total"] or 0.0), "count": int(r["count"])}
+            for r in dp_rows
+        ]
+
+    return out
+
+
+async def _load_recent_bills(
     db: AsyncSession,
     stmt: Any,
     start: datetime | None,
     end: datetime | None,
+    limit: int = 10,
 ) -> list[dict[str, Any]]:
     if start is not None:
         stmt = stmt.where(Bill.createdAt >= start)
     if end is not None:
         stmt = stmt.where(Bill.createdAt <= end)
-    stmt = stmt.order_by(Bill.createdAt.desc())
+    stmt = stmt.order_by(Bill.createdAt.desc()).limit(limit)
     bills = list((await db.execute(stmt)).scalars())
     if not bills:
         return []
@@ -81,20 +292,26 @@ async def _load_bills_with_items(
 
     branches: dict[str, dict[str, Any]] = {}
     if branch_ids:
-        res = await db.execute(select(Branch).where(Branch.id.in_(branch_ids)))
-        branches = {b.id: {"_id": b.id, "id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
+        res = await db.execute(
+            select(Branch.id, Branch.name, Branch.code).where(Branch.id.in_(branch_ids))
+        )
+        branches = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
 
     depts: dict[str, dict[str, Any]] = {}
     if dept_ids:
-        res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
-        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
+        res = await db.execute(
+            select(Department.id, Department.name, Department.code).where(Department.id.in_(dept_ids))
+        )
+        depts = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
 
     users: dict[str, dict[str, Any]] = {}
     if user_ids:
-        res = await db.execute(select(User).where(User.id.in_(user_ids)))
+        res = await db.execute(
+            select(User.id, User.name, User.email, User.role).where(User.id.in_(user_ids))
+        )
         users = {
-            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
-            for u in res.scalars()
+            r.id: {"_id": r.id, "id": r.id, "name": r.name, "email": r.email, "role": r.role}
+            for r in res.all()
         }
 
     return [
@@ -113,111 +330,16 @@ async def _load_bills_with_items(
             "department": depts.get(b.department, b.department) if b.department else None,
             "createdBy": users.get(b.createdBy, b.createdBy) if b.createdBy else None,
             "createdAt": b.createdAt.isoformat() if b.createdAt else None,
-            "_dt": b.createdAt,
             "items": items_map.get(b.id, []),
         }
         for b in bills
     ]
 
 
-def _summarize_revenue(bills: list[dict[str, Any]]) -> dict[str, Any]:
-    monthly: dict[str, dict[str, Any]] = {}
-    total = 0.0
-    for b in bills:
-        val = float(b["total"] or 0.0)
-        total += val
-        dt = b.get("_dt")
-        if dt:
-            key = f"{dt.year}-{dt.month}"
-            rec = monthly.setdefault(key, {"year": dt.year, "month": dt.month, "revenue": 0.0, "count": 0})
-            rec["revenue"] += val
-            rec["count"] += 1
-    ordered = sorted(monthly.values(), key=lambda x: (x["year"], x["month"]))[-6:]
-    return {"total": total, "monthly": ordered}
-
-
-def _summarize_payment_methods(bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    methods: dict[str, dict[str, Any]] = {}
-    for b in bills:
-        m = b.get("paymentMethod") or "UNKNOWN"
-        rec = methods.setdefault(m, {"method": m, "count": 0, "amount": 0.0})
-        rec["count"] += 1
-        rec["amount"] += float(b["total"] or 0.0)
-    return list(methods.values())
-
-
-def _summarize_top_items(bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    items: dict[str, dict[str, Any]] = {}
-    for b in bills:
-        for item in b.get("items") or []:
-            name = item.get("name") or "Unknown item"
-            qty = int(item.get("quantity") or 0)
-            rev = float(item.get("total") if item.get("total") is not None else qty * float(item.get("price") or 0))
-            rec = items.setdefault(name, {"_id": name, "count": 0, "revenue": 0.0})
-            rec["count"] += qty
-            rec["revenue"] += rev
-    return sorted(items.values(), key=lambda x: x["count"], reverse=True)[:10]
-
-
-def _summarize_bills_by_status(bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    statuses: dict[str, dict[str, Any]] = {}
-    for b in bills:
-        s = b.get("status") or "UNKNOWN"
-        rec = statuses.setdefault(s, {"_id": s, "count": 0, "amount": 0.0})
-        rec["count"] += 1
-        rec["amount"] += float(b["total"] or 0.0)
-    return list(statuses.values())
-
-
-def _strip_dt(bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [{k: v for k, v in b.items() if k != "_dt"} for b in bills]
-
-
-async def _summarize_branch_revenue(db: AsyncSession, bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    groups: dict[str, dict[str, Any]] = {}
-    for b in bills:
-        bid = b.get("branch")
-        if not bid:
-            continue
-        rec = groups.setdefault(bid, {"_id": bid, "total": 0.0, "count": 0})
-        rec["total"] += float(b["total"] or 0.0)
-        rec["count"] += 1
-    names = {}
-    if groups:
-        res = await db.execute(select(Branch).where(Branch.id.in_(groups.keys())))
-        names = {br.id: br.name for br in res.scalars()}
-    return sorted(
-        [{**g, "name": names.get(g["_id"], "Unknown Branch")} for g in groups.values()],
-        key=lambda x: x["total"],
-        reverse=True,
-    )
-
-
-async def _summarize_department_revenue(db: AsyncSession, bills: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    groups: dict[str, dict[str, Any]] = {}
-    for b in bills:
-        did = b.get("department")
-        if not did:
-            continue
-        rec = groups.setdefault(did, {"_id": did, "total": 0.0, "count": 0})
-        rec["total"] += float(b["total"] or 0.0)
-        rec["count"] += 1
-    names = {}
-    if groups:
-        res = await db.execute(select(Department).where(Department.id.in_(groups.keys())))
-        names = {d.id: d.name for d in res.scalars()}
-    return sorted(
-        [{**g, "name": names.get(g["_id"], "Unknown Department")} for g in groups.values()],
-        key=lambda x: x["total"],
-        reverse=True,
-    )
-
-
 async def get_super_admin_dashboard(
     db: AsyncSession, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    # Single round-trip for all 7 dashboard KPI counts
     counts_row = (
         await db.execute(
             text(
@@ -233,9 +355,16 @@ async def get_super_admin_dashboard(
         )
     ).mappings().one()
 
-    bills = await _load_bills_with_items(db, select(Bill).where(Bill.deleted == False), start, end)
-    paid = [b for b in bills if b["status"] == "PAID"]
-    revenue = _summarize_revenue(paid)
+    agg = await _aggregate_bills(
+        db,
+        start=start,
+        end=end,
+        include_payment_methods=True,
+        include_status=True,
+        include_top_items=True,
+        include_branch_revenue=True,
+    )
+    recent_bills = await _load_recent_bills(db, select(Bill).where(Bill.deleted == False), start, end, limit=10)
 
     return {
         "stats": {
@@ -244,17 +373,17 @@ async def get_super_admin_dashboard(
             "users": int(counts_row["users"] or 0),
             "products": int(counts_row["products"] or 0),
             "services": int(counts_row["services"] or 0),
-            "totalBills": len(bills),
-            "totalRevenue": revenue["total"],
+            "totalBills": agg["totalBills"],
+            "totalRevenue": agg["totalRevenue"],
             "pendingApprovals": int(counts_row["pending_approvals"] or 0),
             "unbilledRequisitions": int(counts_row["unbilled_reqs"] or 0),
         },
-        "monthlyRevenue": revenue["monthly"],
-        "paymentMethods": _summarize_payment_methods(paid),
-        "branchRevenue": await _summarize_branch_revenue(db, paid),
-        "recentBills": _strip_dt(bills),
-        "topItems": _summarize_top_items(paid),
-        "billsByStatus": _summarize_bills_by_status(bills),
+        "monthlyRevenue": agg["monthlyRevenue"],
+        "paymentMethods": agg["paymentMethods"],
+        "branchRevenue": agg["branchRevenue"],
+        "recentBills": recent_bills,
+        "topItems": agg["topItems"],
+        "billsByStatus": agg["billsByStatus"],
     }
 
 
@@ -262,7 +391,6 @@ async def get_branch_admin_dashboard(
     db: AsyncSession, branch_id: str, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    # Single round-trip for branch KPI counts + SQL JSONB pending-approval count
     counts_row = (
         await db.execute(
             text(
@@ -276,27 +404,35 @@ async def get_branch_admin_dashboard(
         )
     ).mappings().one()
 
-    bills = await _load_bills_with_items(
-        db, select(Bill).where(Bill.branch == branch_id, Bill.deleted == False), start, end
+    agg = await _aggregate_bills(
+        db,
+        branch_id=branch_id,
+        start=start,
+        end=end,
+        include_payment_methods=True,
+        include_status=True,
+        include_top_items=True,
+        include_department_revenue=True,
     )
-    paid = [b for b in bills if b["status"] == "PAID"]
-    revenue = _summarize_revenue(paid)
+    recent_bills = await _load_recent_bills(
+        db, select(Bill).where(Bill.branch == branch_id, Bill.deleted == False), start, end, limit=10
+    )
 
     return {
         "stats": {
             "departments": int(counts_row["departments"] or 0),
             "users": int(counts_row["users"] or 0),
-            "totalBills": len(bills),
+            "totalBills": agg["totalBills"],
             "inventoryProducts": int(counts_row["inv_products"] or 0),
-            "totalRevenue": revenue["total"],
+            "totalRevenue": agg["totalRevenue"],
         },
-        "monthlyRevenue": revenue["monthly"],
-        "paymentMethods": _summarize_payment_methods(paid),
-        "departmentRevenue": await _summarize_department_revenue(db, paid),
-        "recentBills": _strip_dt(bills),
+        "monthlyRevenue": agg["monthlyRevenue"],
+        "paymentMethods": agg["paymentMethods"],
+        "departmentRevenue": agg["departmentRevenue"],
+        "recentBills": recent_bills,
         "pendingOrders": int(counts_row["pending_orders"] or 0),
-        "topItems": _summarize_top_items(paid),
-        "billsByStatus": _summarize_bills_by_status(bills),
+        "topItems": agg["topItems"],
+        "billsByStatus": agg["billsByStatus"],
     }
 
 
@@ -304,7 +440,11 @@ async def get_department_admin_dashboard(
     db: AsyncSession, department_id: str, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    dept = (await db.execute(select(Department).where(Department.id == department_id))).scalar_one_or_none()
+    dept = (
+        await db.execute(
+            select(Department.outstandingCredit, Department.creditBalance).where(Department.id == department_id)
+        )
+    ).first()
     counts_row = (
         await db.execute(
             text(
@@ -322,7 +462,7 @@ async def get_department_admin_dashboard(
         ord_stmt = ord_stmt.where(Order.createdAt >= start)
     if end is not None:
         ord_stmt = ord_stmt.where(Order.createdAt <= end)
-    ord_stmt = ord_stmt.order_by(Order.createdAt.desc())
+    ord_stmt = ord_stmt.order_by(Order.createdAt.desc()).limit(10)
     recent_orders = [
         {
             "_id": o._id,
@@ -335,23 +475,22 @@ async def get_department_admin_dashboard(
         for o in (await db.execute(ord_stmt)).scalars()
     ]
 
-    bills = await _load_bills_with_items(
-        db, select(Bill).where(Bill.department == department_id, Bill.deleted == False), start, end
+    agg = await _aggregate_bills(db, department_id=department_id, start=start, end=end)
+    recent_bills = await _load_recent_bills(
+        db, select(Bill).where(Bill.department == department_id, Bill.deleted == False), start, end, limit=10
     )
-    paid = [b for b in bills if b["status"] == "PAID"]
-    revenue = _summarize_revenue(paid)
 
     return {
         "stats": {
             "users": int(counts_row["users"] or 0),
-            "totalBills": len(bills),
-            "totalSpend": revenue["total"],
+            "totalBills": agg["totalBills"],
+            "totalSpend": agg["totalRevenue"],
             "outstandingCredit": dept.outstandingCredit if (dept and dept.outstandingCredit is not None) else float(counts_row["fallback_outstanding"] or 0.0),
             "creditBalance": dept.creditBalance if (dept and dept.creditBalance is not None) else 0.0,
             "pendingOrders": int(counts_row["unbilled_reqs"] or 0),
         },
         "recentOrders": recent_orders,
-        "recentBills": _strip_dt(bills),
+        "recentBills": recent_bills,
     }
 
 
@@ -359,28 +498,42 @@ async def get_shop_admin_dashboard(
     db: AsyncSession, shop_id: str, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    users_res = await db.execute(select(User).where(User.shop == shop_id, User.deleted == False))
-    shop_users = list(users_res.scalars())
+    users_res = await db.execute(
+        select(User.id, User.active, User.role).where(User.shop == shop_id, User.deleted == False)
+    )
+    shop_users = users_res.all()
     user_ids = [u.id for u in shop_users] or ["__NONE__"]
     staff_count = sum(1 for u in shop_users if u.active and u.role == "staff")
 
-    pending_orders = (await db.execute(select(func.count()).select_from(Order).where(Order.shop == shop_id, Order.status == "in_progress", Order.deleted == False))).scalar() or 0
-    bills = await _load_bills_with_items(
-        db, select(Bill).where(Bill.createdBy.in_(user_ids), Bill.deleted == False), start, end
+    pending_orders = (
+        await db.execute(
+            select(func.count())
+            .select_from(Order)
+            .where(Order.shop == shop_id, Order.status == "in_progress", Order.deleted == False)
+        )
+    ).scalar() or 0
+
+    agg = await _aggregate_bills(
+        db,
+        created_by_ids=user_ids,
+        start=start,
+        end=end,
+        include_top_items=True,
     )
-    paid = [b for b in bills if b["status"] == "PAID"]
-    revenue = _summarize_revenue(paid)
+    recent_bills = await _load_recent_bills(
+        db, select(Bill).where(Bill.createdBy.in_(user_ids), Bill.deleted == False), start, end, limit=10
+    )
 
     return {
         "stats": {
             "staff": staff_count,
-            "totalBills": len(bills),
-            "totalRevenue": revenue["total"],
+            "totalBills": agg["totalBills"],
+            "totalRevenue": agg["totalRevenue"],
             "pendingOrders": pending_orders,
         },
-        "recentBills": _strip_dt(bills),
-        "topItems": _summarize_top_items(paid),
-        "monthlyRevenue": revenue["monthly"],
+        "recentBills": recent_bills,
+        "topItems": agg["topItems"],
+        "monthlyRevenue": agg["monthlyRevenue"],
     }
 
 
@@ -388,20 +541,26 @@ async def get_staff_dashboard(
     db: AsyncSession, user_id: str, *, variant: str | None = None, lt: str | None = None, gt: str | None = None
 ) -> dict[str, Any]:
     start, end = _date_bounds(variant, lt, gt)
-    bills = await _load_bills_with_items(
-        db, select(Bill).where(Bill.createdBy == user_id, Bill.deleted == False), start, end
+    agg = await _aggregate_bills(
+        db,
+        user_id=user_id,
+        start=start,
+        end=end,
+        include_payment_methods=True,
+        include_top_items=True,
     )
-    paid = [b for b in bills if b["status"] == "PAID"]
-    revenue = _summarize_revenue(paid)
+    recent_bills = await _load_recent_bills(
+        db, select(Bill).where(Bill.createdBy == user_id, Bill.deleted == False), start, end, limit=10
+    )
 
     return {
         "stats": {
-            "totalBills": len(bills),
-            "totalPaidBills": len(paid),
-            "totalRevenue": revenue["total"],
+            "totalBills": agg["totalBills"],
+            "totalPaidBills": agg["totalPaidBills"],
+            "totalRevenue": agg["totalRevenue"],
         },
-        "recentBills": _strip_dt(bills),
-        "paymentMethods": _summarize_payment_methods(paid),
-        "monthlyRevenue": revenue["monthly"],
-        "topItems": _summarize_top_items(paid),
+        "recentBills": recent_bills,
+        "paymentMethods": agg["paymentMethods"],
+        "monthlyRevenue": agg["monthlyRevenue"],
+        "topItems": agg["topItems"],
     }

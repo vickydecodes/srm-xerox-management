@@ -186,25 +186,29 @@ async def enhance_bills(db: AsyncSession, bills: list[Bill]) -> list[dict[str, A
 
     branches = {}
     if branch_ids:
-        res = await db.execute(select(Branch).where(Branch.id.in_(branch_ids)))
-        branches = {b.id: {"_id": b.id, "id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
+        res = await db.execute(select(Branch.id, Branch.name, Branch.code).where(Branch.id.in_(branch_ids)))
+        branches = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
 
     depts = {}
     if dept_ids:
-        res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
-        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
+        res = await db.execute(
+            select(Department.id, Department.name, Department.code).where(Department.id.in_(dept_ids))
+        )
+        depts = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
 
     shops = {}
     if shop_ids:
-        res = await db.execute(select(Shop).where(Shop.id.in_(shop_ids)))
-        shops = {s.id: {"_id": s.id, "id": s.id, "name": s.name, "code": s.code} for s in res.scalars()}
+        res = await db.execute(select(Shop.id, Shop.name, Shop.code).where(Shop.id.in_(shop_ids)))
+        shops = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
 
     users = {}
     if user_ids:
-        res = await db.execute(select(User).where(User.id.in_(user_ids)))
+        res = await db.execute(
+            select(User.id, User.name, User.email, User.role, User.shop).where(User.id.in_(user_ids))
+        )
         users = {
-            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role, "shop": u.shop}
-            for u in res.scalars()
+            r.id: {"_id": r.id, "id": r.id, "name": r.name, "email": r.email, "role": r.role, "shop": r.shop}
+            for r in res.all()
         }
 
     result = []
