@@ -46,6 +46,7 @@ import { useApi } from "@/core/contexts/api.context";
 import { useAuth } from "@/core/contexts/auth.context";
 import { useLoader } from "@/core/hooks/useLoader";
 import { notify as toast } from "@/core/contexts/toast.context";
+import { isAllowedAttachmentFile } from "@/core/utils/safeurl.util";
 import { MuiDatePicker } from "@/components/common/MuiDatePicker";
 import { eventOrderCreateSchema } from "@/modules/event-order/event-order.schema";
 import { xeroxOrderCreateSchema } from "@/modules/xerox-order/xerox-order.schema";
@@ -984,6 +985,12 @@ function EventOrderForm({
   };
 
   const handleItemFileChange = (index, file) => {
+    if (file && !isAllowedAttachmentFile(file)) {
+      toast.error("Only PDF and image files (PNG, JPEG, WEBP, GIF) are allowed");
+      const inputEl = document.getElementById(`item-attachment-${index}`);
+      if (inputEl) inputEl.value = "";
+      return;
+    }
     if (file && file.size > 2 * 1024 * 1024) {
       toast.error("Each proof document must be 2MB or less");
       const inputEl = document.getElementById(`item-attachment-${index}`);
@@ -1810,6 +1817,7 @@ function EventOrderForm({
                                               <input
                                                 id={`item-attachment-${idx}`}
                                                 type="file"
+                                                accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
                                                 aria-label="Attach approved draft"
                                                 style={{ display: "none" }}
                                                 onChange={(e) =>

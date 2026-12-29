@@ -30,6 +30,7 @@ import { useSubmit } from '@/core/hooks/useSubmit';
 import { useAuth } from '@/core/contexts/auth.context';
 import { useShopStore } from '@/modules/shop/shop.store';
 import { useSettingStore } from '@/modules/setting/setting.store';
+import { getSafeUrl, openSafeAttachment } from '@/core/utils/safeurl.util';
 import {
   orderCreateSchema,
   orderEditSchema,
@@ -55,19 +56,8 @@ const approvalColorMap = {
   pending: 'warning',
 };
 
-const openProofWindow = (proof, isImage) => {
-  if (!proof) return;
-  const win = window.open();
-  if (!win) return;
-  if (isImage) {
-    win.document.write(
-      `<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${proof}" style="max-width:100%;max-height:100vh;" /></body>`
-    );
-  } else {
-    win.document.write(
-      `<body style="margin:0;"><iframe src="${proof}" frameborder="0" style="width:100vw;height:100vh;"></iframe></body>`
-    );
-  }
+const openProofWindow = (proof) => {
+  openSafeAttachment(proof);
 };
 
 export const View = ({ order, exported, closeModal } = {}) => {
@@ -202,21 +192,30 @@ export const View = ({ order, exported, closeModal } = {}) => {
                           ₹{Number(item.total || item.quantity * item.price || 0).toFixed(2)}
                         </Typography>
                       </Stack>
-                      {item.attachment && (
-                        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 0.5 }}>
-                          <AttachFileOutlinedIcon fontSize="small" color="primary" />
-                          <Link
-                            href={attachmentUrl}
-                            download={attachmentName}
-                            target="_blank"
-                            rel="noreferrer"
-                            underline="hover"
-                            variant="caption"
-                          >
-                            {attachmentName}
-                          </Link>
-                        </Stack>
-                      )}
+                      {item.attachment && (() => {
+                        const safeAttachmentUrl = getSafeUrl(attachmentUrl);
+                        return (
+                          <Stack direction="row" sx={{ alignItems: 'center', mt: 0.5 }} spacing={0.5}>
+                            <AttachFileOutlinedIcon fontSize="small" color="primary" />
+                            {safeAttachmentUrl ? (
+                              <Link
+                                href={safeAttachmentUrl}
+                                download={attachmentName}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                underline="hover"
+                                variant="caption"
+                              >
+                                {attachmentName}
+                              </Link>
+                            ) : (
+                              <Typography variant="caption" color="text.secondary">
+                                {attachmentName}
+                              </Typography>
+                            )}
+                          </Stack>
+                        );
+                      })()}
                     </Box>
                   );
                 })}
@@ -283,10 +282,10 @@ export const View = ({ order, exported, closeModal } = {}) => {
                         >
                           {displayName}
                         </Button>
-                        {isImage && (
+                        {isImage && getSafeUrl(p.proof) && (
                           <Box
                             component="img"
-                            src={p.proof}
+                            src={getSafeUrl(p.proof)}
                             alt={displayName}
                             sx={{ maxHeight: 144, objectFit: 'contain', borderRadius: 1 }}
                           />
@@ -1053,10 +1052,10 @@ const ApprovalForm = ({
                         >
                           {displayName}
                         </Button>
-                        {isImage && (
+                        {isImage && getSafeUrl(p.proof) && (
                           <Box
                             component="img"
-                            src={p.proof}
+                            src={getSafeUrl(p.proof)}
                             alt={displayName}
                             sx={{ maxHeight: 112, objectFit: 'contain', borderRadius: 1, mt: 0.5 }}
                           />

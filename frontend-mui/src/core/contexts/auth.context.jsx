@@ -9,7 +9,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiurls } from "../api/api.urls";
 import { createCrud } from "../factory/entity.crud";
-import { setupInterceptors } from "../api/api.service";
+import { setupInterceptors, resetAuthGuard } from "../api/api.service";
 import { flushSync } from "react-dom";
 import { uiRef } from "../bridge/ui.ref";
 import { notify as toast } from '@/core/contexts/toast.context';
@@ -104,9 +104,9 @@ export const AuthProvider = ({ children }) => {
       const res = await crud.login(data, { __options: { toast: false } });
       if (!res) return;
 
-      if (res.token) {
-        localStorage.setItem("access_token", res.token);
-      }
+      // Remove any legacy token from localStorage; auth uses HttpOnly cookies
+      localStorage.removeItem("access_token");
+      resetAuthGuard();
 
       let activeUser = res;
       try {
@@ -138,6 +138,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     localStorage.removeItem("access_token");
+    resetAuthGuard();
 
     uiRef.clearModals();
     flushSync(() => {

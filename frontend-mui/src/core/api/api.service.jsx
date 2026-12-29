@@ -6,18 +6,19 @@ const api = axios.create({
   withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
 let isLoggingOut = false;
+let responseInterceptorId = null;
+
+export const resetAuthGuard = () => {
+  isLoggingOut = false;
+};
 
 export const setupInterceptors = (onUnauthorized) => {
-  api.interceptors.response.use(
+  if (responseInterceptorId !== null && typeof api.interceptors.response.eject === 'function') {
+    api.interceptors.response.eject(responseInterceptorId);
+  }
+  isLoggingOut = false;
+  responseInterceptorId = api.interceptors.response.use(
     (res) => res,
     (error) => {
       if (error.response?.status === 401) {
@@ -197,6 +198,7 @@ export const printDocx = async (url, config = {}) => {
   const { renderAsync } = await import('docx-preview');
 
   const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-modals allow-same-origin');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
   iframe.style.bottom = '0';

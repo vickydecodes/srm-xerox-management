@@ -21,8 +21,8 @@ const { mockApi } = vi.hoisted(() => ({
     patch: vi.fn(),
     delete: vi.fn(),
     interceptors: {
-      request: { use: vi.fn() },
-      response: { use: vi.fn() },
+      request: { use: vi.fn(), eject: vi.fn() },
+      response: { use: vi.fn(() => 1), eject: vi.fn() },
     },
   },
 }));
@@ -234,6 +234,26 @@ describe('setupInterceptors — 401 handling', () => {
     errorHandler(error401).catch(() => {});
 
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  test('resetAuthGuard allows future 401s to trigger onUnauthorized again after re-login', () => {
+    const onUnauthorized = vi.fn();
+    apiService.setupInterceptors(onUnauthorized);
+    const errorHandler = mockApi.interceptors.response.use.mock.calls[0][1];
+
+    const error401 = { response: { status: 401, data: { message: 'Token expired' } } };
+    errorHandler(error401).catch(() => {});
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    apiService.resetAuthGuard();
+    errorHandler(error401).catch(() => {});
+    expect(onUnauthorized).toHaveBeenCalledTimes(2);
+  });
+
+  test('ejects previous response interceptor when setupInterceptors is called again', () => {
+    apiService.setupInterceptors(vi.fn());
+    apiService.setupInterceptors(vi.fn());
+    expect(mockApi.interceptors.response.eject).toHaveBeenCalledWith(1);
   });
 
   test('the success handler passes the response through unchanged', () => {

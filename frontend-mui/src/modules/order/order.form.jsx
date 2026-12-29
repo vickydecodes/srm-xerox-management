@@ -26,6 +26,7 @@ import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import { useAuth } from '@/core/contexts/auth.context';
 import { notify as toast } from '@/core/contexts/toast.context';
+import { isAllowedAttachmentFile } from '@/core/utils/safeurl.util';
 import { MuiDatePicker } from '@/components/common/MuiDatePicker';
 
 const formatVariant = (variant) => {
@@ -853,10 +854,15 @@ export default function OrderForm({ form, searchProducts }) {
                                   <input
                                     type="file"
                                     hidden
-                                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                                    accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
                                     onChange={(e) => {
                                       const file = e.target.files?.[0];
                                       if (!file) return;
+                                      if (!isAllowedAttachmentFile(file)) {
+                                        toast.error('Only PDF and image files (PNG, JPEG, WEBP, GIF) are allowed');
+                                        e.target.value = '';
+                                        return;
+                                      }
                                       if (file.size > 2 * 1024 * 1024) {
                                         toast.error('Each proof document must be 2MB or less');
                                         e.target.value = '';

@@ -31,6 +31,7 @@ vi.mock("@/core/factory/entity.crud", () => ({
 
 vi.mock("@/core/api/api.service", () => ({
   setupInterceptors: vi.fn(),
+  resetAuthGuard: vi.fn(),
 }));
 
 vi.mock("@/core/bridge/ui.ref", () => ({

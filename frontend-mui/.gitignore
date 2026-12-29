@@ -23,6 +23,14 @@ dist-ssr
 *.sln
 *.sw?
 
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Test output artifacts
+test_output.txt
+
 # Playwright
 playwright-report
 test-results

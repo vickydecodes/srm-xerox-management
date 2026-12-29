@@ -32,7 +32,7 @@ import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { useApi } from '@/core/contexts/api.context';
 import { AuthContext } from '@/core/contexts/auth.context';
 import { apiurls } from '@/core/api/api.urls';
-import axios from 'axios';
+import api from '@/core/api/api.service';
 
 const defaultPdfTitle = 'THE REPROGRAPHICS CENTRE';
 const previousDefaultPdfTitle = 'SRM Xerox & DTP Management';
@@ -120,7 +120,7 @@ export default function Settings() {
   const loadPreview = async () => {
     setPreviewLoading(true);
     try {
-      const response = await axios.post(
+      const response = await api.post(
         apiurls.settings.previewPdf.url(),
         {
           srmCollegeEmail,
@@ -133,7 +133,6 @@ export default function Settings() {
           shop: selectedShop === 'global' ? null : selectedShop,
         },
         {
-          withCredentials: true,
           responseType: 'blob',
         }
       );

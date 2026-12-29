@@ -32,6 +32,7 @@ import { useAuth } from '@/core/contexts/auth.context';
 import { approvalSchema } from './event-order.schema';
 import { notify as toast } from '@/core/contexts/toast.context';
 import formatdate from '@/core/utils/formatdate.util';
+import { getSafeUrl } from '@/core/utils/safeurl.util';
 
 const statusColorMap = {
   draft: 'default',
@@ -223,17 +224,24 @@ export const View = ({ order, exported, closeModal } = {}) => {
                         ₹{(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)}
                       </TableCell>
                       <TableCell align="center">
-                        {item.attachment ? (
-                          <Link
-                            href={item.attachment.fileData || item.attachment.proof}
-                            download={item.attachment.filename || 'attachment'}
-                            target="_blank"
-                            rel="noreferrer"
-                            variant="caption"
-                          >
-                            {item.attachment.filename || 'View File'}
-                          </Link>
-                        ) : (
+                        {item.attachment ? (() => {
+                          const safeHref = getSafeUrl(item.attachment.fileData || item.attachment.proof);
+                          return safeHref ? (
+                            <Link
+                              href={safeHref}
+                              download={item.attachment.filename || 'attachment'}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              variant="caption"
+                            >
+                              {item.attachment.filename || 'View File'}
+                            </Link>
+                          ) : (
+                            <Typography variant="caption" color="text.secondary">
+                              {item.attachment.filename || 'Unavailable'}
+                            </Typography>
+                          );
+                        })() : (
                           <Typography variant="caption" color="text.secondary">
                             -
                           </Typography>
@@ -294,16 +302,22 @@ export const View = ({ order, exported, closeModal } = {}) => {
                         <Typography variant="caption" fontWeight={500} noWrap>
                           {proof.filename || `Proof #${idx + 1}`}
                         </Typography>
-                        <Link
-                          href={proof.proof}
-                          download={proof.filename || 'proof'}
-                          target="_blank"
-                          rel="noreferrer"
-                          variant="caption"
-                          sx={{ flexShrink: 0 }}
-                        >
-                          Download
-                        </Link>
+                        {getSafeUrl(proof.proof) ? (
+                          <Link
+                            href={getSafeUrl(proof.proof)}
+                            download={proof.filename || 'proof'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            variant="caption"
+                            sx={{ flexShrink: 0 }}
+                          >
+                            Download
+                          </Link>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            Unavailable
+                          </Typography>
+                        )}
                       </Stack>
                     </Paper>
                   </Grid>
