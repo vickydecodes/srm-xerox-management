@@ -8,6 +8,7 @@ from app.main import app
 from app.modules.credit.models import CreditPayment
 from app.modules.department.models import Department
 from app.modules.user.models import User
+from tests.helpers import temp_user_token
 
 
 def _run(coro):
@@ -26,17 +27,16 @@ def test_credit_and_dashboard_endpoints():
             sa = (await db.execute(select(User).where(User.role == "super_admin").limit(1))).scalar_one()
             dept = (await db.execute(select(Department).where(Department.deleted == False).limit(1))).scalar_one()
             sa_token = create_access_token({"id": sa.id, "role": "super_admin", "active": True})
-            dept_token = create_access_token(
-                {"id": "test-dept", "role": "department_admin", "department": dept.id, "active": True}
-            )
             dept_id = dept.id
 
         sa_headers = {"Authorization": f"Bearer {sa_token}"}
-        dept_headers = {"Authorization": f"Bearer {dept_token}"}
         cp_id = None
 
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with temp_user_token("department_admin", department=dept_id) as dept_token, httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            dept_headers = {"Authorization": f"Bearer {dept_token}"}
             try:
                 # 1. Credits CRUD
                 create_res = await client.post(

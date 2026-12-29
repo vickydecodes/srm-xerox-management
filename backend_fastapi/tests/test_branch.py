@@ -5,6 +5,7 @@ import httpx
 from app.config.database import engine
 from app.core.dependencies.auth import create_access_token
 from app.main import app
+from tests.helpers import get_active_user_id
 
 
 def _run(coro):
@@ -19,8 +20,9 @@ def _run(coro):
 
 def test_branch_full_crud_lifecycle():
     async def _test():
+        uid = await get_active_user_id()
         token = create_access_token(
-            {"id": "test-super", "role": "super_admin", "active": True}
+            {"id": uid, "role": "super_admin", "active": True}
         )
         headers = {"Authorization": f"Bearer {token}"}
         unique_name = f"FastAPI Test Branch {uuid.uuid4().hex[:6]}"

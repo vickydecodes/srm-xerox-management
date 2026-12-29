@@ -21,7 +21,9 @@ from app.modules.bill.models import Bill, BillItem
 from app.modules.department.models import Department
 from app.modules.inventory_product.models import InventoryProduct
 from app.modules.setting.models import Setting
+from app.modules.shop.models import Shop
 from app.modules.user.models import User
+from tests.helpers import temp_user_token
 
 
 def _run(coro):
@@ -250,22 +252,24 @@ def test_event_order_and_xerox_order_full_lifecycle():
                     assert sub.status_code == 200, sub.text
                     order_branch = sub.json()["data"]["branch"]["_id"]
                     approver_role = "branch_admin" if "event" in prefix else "manager"
-                    approver_h = {
-                        "Authorization": f"Bearer {create_access_token({'id': 'app-1', 'role': approver_role, 'branch': order_branch, 'active': True})}"
-                    }
-                    shop_h = {
-                        "Authorization": f"Bearer {create_access_token({'id': 'shop-1', 'role': 'shop_admin', 'shop': 's-1', 'active': True})}"
-                    }
-                    assert (
-                        await client.patch(
-                            f"{prefix}/{oid}/branch-approve",
-                            headers=approver_h,
-                            json={"status": "approved"},
-                        )
-                    ).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/in-progress", headers=shop_h)).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/ready-for-pickup", headers=shop_h)).status_code == 200
-                    assert (await client.patch(f"{prefix}/{oid}/delivered", headers=shop_h)).status_code == 200
+                    async with AsyncSessionLocal() as db:
+                        shop_id = (await db.execute(select(Shop.id).limit(1))).scalar_one_or_none()
+                    async with (
+                        temp_user_token(approver_role, branch=order_branch) as app_tok,
+                        temp_user_token("shop_admin", shop=shop_id) as shop_tok,
+                    ):
+                        approver_h = {"Authorization": f"Bearer {app_tok}"}
+                        shop_h = {"Authorization": f"Bearer {shop_tok}"}
+                        assert (
+                            await client.patch(
+                                f"{prefix}/{oid}/branch-approve",
+                                headers=approver_h,
+                                json={"status": "approved"},
+                            )
+                        ).status_code == 200
+                        assert (await client.patch(f"{prefix}/{oid}/in-progress", headers=shop_h)).status_code == 200
+                        assert (await client.patch(f"{prefix}/{oid}/ready-for-pickup", headers=shop_h)).status_code == 200
+                        assert (await client.patch(f"{prefix}/{oid}/delivered", headers=shop_h)).status_code == 200
                     assert (await client.delete(f"{prefix}/{oid}", headers=headers)).status_code == 200
                     assert (await client.put(f"{prefix}/{oid}/retrieve", headers=headers)).status_code == 200
                 finally:
@@ -283,17 +287,18 @@ def test_dashboard_rbac_and_settings_update_roundtrip():
             setting = (await db.execute(select(Setting).limit(1))).scalar_one()
             orig_email = setting.srmCollegeEmail
             sa_token = create_access_token({"id": sa.id, "role": "super_admin", "active": True})
-            staff_token = create_access_token({"id": sa.id, "role": "staff", "active": True})
-            dept_token = create_access_token(
-                {"id": sa.id, "role": "department_admin", "department": dept.id, "active": True}
-            )
+            dept_id = dept.id
 
         sa_h = {"Authorization": f"Bearer {sa_token}"}
-        staff_h = {"Authorization": f"Bearer {staff_token}"}
-        dept_h = {"Authorization": f"Bearer {dept_token}"}
 
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with (
+            temp_user_token("staff") as staff_token,
+            temp_user_token("department_admin", department=dept_id) as dept_token,
+            httpx.AsyncClient(transport=transport, base_url="http://testserver") as client,
+        ):
+            staff_h = {"Authorization": f"Bearer {staff_token}"}
+            dept_h = {"Authorization": f"Bearer {dept_token}"}
             # Dashboard RBAC checks
             assert (await client.get("/api/v1/dashboards/super-admin", headers=staff_h)).status_code == 403
             assert (await client.get("/api/v1/dashboards/super-admin", headers=dept_h)).status_code == 403
@@ -406,18 +411,20 @@ def test_rbac_privilege_escalation_and_security_guards():
         )
 
     async def scenario():
-        staff_token = create_access_token({"id": "staff-1", "role": "staff", "active": True})
-        ba_token = create_access_token(
-            {"id": "ba-1", "role": "branch_admin", "branch": "b-1", "active": True}
-        )
-        sa_token = create_access_token({"id": "sa-1", "role": "super_admin", "active": True})
-
-        staff_h = {"Authorization": f"Bearer {staff_token}"}
-        ba_h = {"Authorization": f"Bearer {ba_token}"}
+        async with AsyncSessionLocal() as db:
+            sa = (await db.execute(select(User).where(User.role == "super_admin").limit(1))).scalar_one()
+            branch_id = (await db.execute(select(Department.branch).where(Department.branch.is_not(None)).limit(1))).scalar_one_or_none()
+        sa_token = create_access_token({"id": sa.id, "role": "super_admin", "active": True})
         sa_h = {"Authorization": f"Bearer {sa_token}"}
 
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with (
+            temp_user_token("staff") as staff_token,
+            temp_user_token("branch_admin", branch=branch_id) as ba_token,
+            httpx.AsyncClient(transport=transport, base_url="http://testserver") as client,
+        ):
+            staff_h = {"Authorization": f"Bearer {staff_token}"}
+            ba_h = {"Authorization": f"Bearer {ba_token}"}
             # 2. Staff blocked from admin mutations (403)
             assert (await client.post("/api/v1/branches", headers=staff_h, json={"name": "X", "code": "X"})).status_code == 403
             assert (await client.post("/api/v1/shops", headers=staff_h, json={"name": "X", "phone": "9999999999", "email": "x@x.com"})).status_code == 403

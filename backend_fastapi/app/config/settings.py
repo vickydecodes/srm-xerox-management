@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     JWT_SECRET: str = "dev-secret-change-in-prod"
     CORS_ORIGIN: str = "http://localhost:5175"
+    MAINTENANCE_MODE: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

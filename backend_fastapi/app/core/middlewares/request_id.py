@@ -1,13 +1,17 @@
+import re
 import time
 import uuid
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from app.config.logging import logger
 
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9\-_]{1,64}$")
+
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        incoming = request.headers.get("X-Request-ID")
+        request_id = incoming if (incoming and _REQUEST_ID_RE.match(incoming)) else str(uuid.uuid4())
         request.state.request_id = request_id
         start = time.perf_counter()
 

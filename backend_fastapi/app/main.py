@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -11,6 +11,7 @@ from app.api.v1.router import api_v1_router
 from app.config.database import engine
 from app.config.settings import settings
 from app.config.storage import UPLOAD_DIR
+from app.core.dependencies.auth import get_current_user
 from app.core.exceptions import register_exception_handlers
 from app.core.middlewares.maintenance import MaintenanceMiddleware
 from app.core.middlewares.rate_limit import limiter
@@ -55,4 +56,11 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(api_v1_router)
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+@app.get("/uploads/{file_path:path}")
+async def serve_upload(file_path: str, _user: dict = Depends(get_current_user)):
+    base_dir = UPLOAD_DIR.resolve()
+    target = (base_dir / file_path).resolve()
+    if not target.is_relative_to(base_dir) or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    return FileResponse(target)

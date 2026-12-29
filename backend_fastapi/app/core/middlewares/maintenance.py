@@ -1,12 +1,13 @@
-import os
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from fastapi.responses import JSONResponse
 
+from app.config.settings import settings
+
 
 class MaintenanceMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        if os.getenv("MAINTENANCE_MODE", "false").lower() == "true":
+        if settings.MAINTENANCE_MODE:
             if request.url.path not in ("/health", "/ready"):
                 return JSONResponse(
                     status_code=503,
