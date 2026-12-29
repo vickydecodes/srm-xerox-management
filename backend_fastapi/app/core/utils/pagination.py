@@ -1,6 +1,10 @@
 from typing import Any, Sequence
-from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy import asc, desc, false, func, inspect, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 async def paginate_query(
@@ -12,6 +16,7 @@ async def paginate_query(
     search: str | None = None,
     searchable_fields: Sequence[str] = (),
     filters: dict[str, Any] | None = None,
+    extra_conditions: Sequence[Any] = (),
     sort_by: str | None = None,
     order: str = "desc",
     default_sort: str = "createdAt",
@@ -24,42 +29,51 @@ async def paginate_query(
     stmt = select(model)
     count_stmt = select(func.count()).select_from(model)
 
-    conditions = []
+    allowed_cols = set(inspect(model).column_attrs.keys()) - {"password"}
+    conditions: list[Any] = list(extra_conditions)
 
-    if not include_deleted and hasattr(model, "deleted"):
+    if not include_deleted and "deleted" in allowed_cols:
         conditions.append(model.deleted.is_(False))
 
     if filters:
         for key, value in filters.items():
-            if value is None or value == "" or not hasattr(model, key):
+            if value is None or value == "" or key not in allowed_cols:
                 continue
             col = getattr(model, key)
             if isinstance(value, (list, tuple, set)):
-                conditions.append(col.in_(list(value)))
+                vals = list(value)
+                conditions.append(col.in_(vals) if vals else false())
             else:
                 conditions.append(col == value)
 
     if search and searchable_fields:
-        term = f"%{search.strip()}%"
-        search_conds = [
-            getattr(model, field).ilike(term)
-            for field in searchable_fields
-            if hasattr(model, field)
-        ]
-        if search_conds:
-            conditions.append(or_(*search_conds))
+        cleaned = search.strip()
+        if cleaned:
+            term = f"%{_escape_like(cleaned)}%"
+            search_conds = [
+                getattr(model, field).ilike(term, escape="\\")
+                for field in searchable_fields
+                if field in allowed_cols
+            ]
+            if search_conds:
+                conditions.append(or_(*search_conds))
 
     if conditions:
         stmt = stmt.where(*conditions)
         count_stmt = count_stmt.where(*conditions)
 
     total = (await db.execute(count_stmt)).scalar() or 0
+    if total == 0:
+        return [], 0
 
-    table_cols = set(model.__table__.columns.keys()) - {"password"}
-    sort_col_name = sort_by if (sort_by in table_cols and hasattr(model, sort_by)) else default_sort
-    if sort_col_name in table_cols and hasattr(model, sort_col_name):
+    sort_col_name = sort_by if (sort_by in allowed_cols) else default_sort
+    if sort_col_name in allowed_cols:
         sort_col = getattr(model, sort_col_name)
-        stmt = stmt.order_by(asc(sort_col) if str(order).lower() == "asc" else desc(sort_col))
+        is_asc = str(order).lower() == "asc"
+        order_clauses = [asc(sort_col) if is_asc else desc(sort_col)]
+        if sort_col_name != "id" and "id" in allowed_cols:
+            order_clauses.append(asc(model.id) if is_asc else desc(model.id))
+        stmt = stmt.order_by(*order_clauses)
 
     safe_page = max(1, page)
     safe_limit = max(1, min(limit, 200))
