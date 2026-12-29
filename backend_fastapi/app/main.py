@@ -13,6 +13,7 @@ from app.config.settings import settings
 from app.config.storage import UPLOAD_DIR
 from app.core.dependencies.auth import get_current_user
 from app.core.exceptions import register_exception_handlers
+from app.core.middlewares.csrf import CSRFMiddleware
 from app.core.middlewares.maintenance import MaintenanceMiddleware
 from app.core.middlewares.rate_limit import limiter
 from app.core.middlewares.request_id import RequestIDMiddleware
@@ -41,6 +42,7 @@ register_exception_handlers(app)
 
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(MaintenanceMiddleware)
+app.add_middleware(CSRFMiddleware)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
