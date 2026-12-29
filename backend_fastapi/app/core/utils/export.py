@@ -2,6 +2,7 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -14,6 +15,10 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 
 
 LOGO_PATH = Path(__file__).resolve().parents[4] / "frontend" / "public" / "final_logo.png"
+
+
+def _esc(val: Any) -> str:
+    return xml_escape(str(val if val is not None else ""))
 
 
 def _fmt_money(val: Any) -> str:
@@ -95,8 +100,8 @@ def generate_document_pdf_bytes(doc_data: dict[str, Any], settings: dict[str, An
         except Exception:
             pass
 
-    story.append(Paragraph(title, title_style))
-    story.append(Paragraph(f"{subtitle}<br/>Email: {college_email}", sub_style))
+    story.append(Paragraph(_esc(title), title_style))
+    story.append(Paragraph(f"{_esc(subtitle)}<br/>Email: {_esc(college_email)}", sub_style))
 
     meta_rows = [
         ["Document Code", str(doc_data.get("code") or doc_data.get("_id") or "-"), "Date", _fmt_date(doc_data.get("createdAt"))],
@@ -186,7 +191,7 @@ def generate_document_pdf_bytes(doc_data: dict[str, Any], settings: dict[str, An
     )
     story.append(sum_table)
     story.append(Spacer(1, 16))
-    story.append(Paragraph(footer_text, sub_style))
+    story.append(Paragraph(_esc(footer_text), sub_style))
 
     pdf.build(story)
     return buf.getvalue()
@@ -295,9 +300,9 @@ def generate_department_report_pdf_bytes(report: dict[str, Any], settings: dict[
     pdf = SimpleDocTemplate(buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=14 * mm, bottomMargin=14 * mm)
     styles = getSampleStyleSheet()
     story: list[Any] = [
-        Paragraph(cfg.get("pdfTitle") or "SRM XEROX MANAGEMENT", styles["Heading1"]),
-        Paragraph(f"Department Bill Report — {dept.get('name', '-')} ({dept.get('code', '-')})", styles["Heading2"]),
-        Paragraph(f"College Email: {cfg.get('srmCollegeEmail') or 'srm.xerox@srmist.edu.in'}", styles["Normal"]),
+        Paragraph(_esc(cfg.get("pdfTitle") or "SRM XEROX MANAGEMENT"), styles["Heading1"]),
+        Paragraph(f"Department Bill Report — {_esc(dept.get('name', '-'))} ({_esc(dept.get('code', '-'))})", styles["Heading2"]),
+        Paragraph(f"College Email: {_esc(cfg.get('srmCollegeEmail') or 'srm.xerox@srmist.edu.in')}", styles["Normal"]),
         Spacer(1, 8),
     ]
     sum_rows = [
