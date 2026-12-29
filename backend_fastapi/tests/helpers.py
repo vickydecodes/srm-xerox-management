@@ -1,10 +1,21 @@
+import asyncio
 from contextlib import asynccontextmanager
 import uuid
 from sqlalchemy import delete, select
 
-from app.config.database import AsyncSessionLocal
+from app.config.database import AsyncSessionLocal, engine
 from app.core.dependencies.auth import create_access_token
 from app.modules.user.models import User
+
+
+def run_async(coro):
+    async def _wrapper():
+        try:
+            return await coro
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(_wrapper())
 
 
 async def get_active_user_id() -> str:

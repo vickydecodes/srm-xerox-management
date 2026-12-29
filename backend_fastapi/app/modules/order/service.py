@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 import uuid
 from fastapi import HTTPException
-from sqlalchemy import select, text
+from sqlalchemy import false, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.utils.pagination import paginate_query
@@ -254,6 +254,7 @@ async def get_all_orders(
     department: str | None = None,
     branch: str | None = None,
     shop: str | None = None,
+    shop_or_unassigned: str | None = None,
     created_by: str | None = None,
     status: str | None = None,
     deleted: bool = False,
@@ -274,6 +275,16 @@ async def get_all_orders(
     if deleted:
         filters["deleted"] = True
 
+    extra_conditions: list[Any] = []
+    if shop_or_unassigned:
+        if shop_or_unassigned == "__none__":
+            extra_conditions.append(false())
+        else:
+            extra_conditions.append(
+                or_(model_cls.shop == shop_or_unassigned, model_cls.shop.is_(None))
+            )
+            extra_conditions.append(model_cls.status.notin_(["pending", "rejected"]))
+
     searchable = ["code", "purpose", "attachmentEmail"]
     if hasattr(model_cls, "eventName"):
         searchable.append("eventName")
@@ -289,6 +300,7 @@ async def get_all_orders(
         search=search,
         searchable_fields=searchable,
         filters=filters,
+        extra_conditions=extra_conditions,
         sort_by=sort_by,
         order=sort_order,
         include_deleted=deleted,

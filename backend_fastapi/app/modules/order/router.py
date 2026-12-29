@@ -200,8 +200,10 @@ def build_order_router(
         effective_created_by = createdBy
         effective_deleted = deleted if role == Role.SUPER_ADMIN.value else False
 
+        effective_shop_or_unassigned = None
         if role == "shop_admin":
-            effective_shop = current_user.get("shop") or "__none__"
+            effective_shop = None
+            effective_shop_or_unassigned = current_user.get("shop") or "__none__"
         if role in ("branch_admin", "manager"):
             effective_branch = current_user.get("branch") or "__none__"
         if role == "manager":
@@ -235,6 +237,7 @@ def build_order_router(
             department=effective_dept,
             branch=effective_branch,
             shop=effective_shop,
+            shop_or_unassigned=effective_shop_or_unassigned,
             created_by=effective_created_by,
             status=status,
             deleted=effective_deleted,
