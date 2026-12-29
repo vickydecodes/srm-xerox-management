@@ -101,6 +101,7 @@ async def get_all_inventory_products(
     role: str | None,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     sort_by: str | None = None,
     order: str = "desc",
@@ -136,7 +137,10 @@ async def get_all_inventory_products(
     sort_col_name = sort_by if (sort_by and hasattr(InventoryProduct, sort_by)) else "createdAt"
     sort_col = getattr(InventoryProduct, sort_col_name)
     stmt = stmt.order_by(asc(sort_col) if str(order).lower() == "asc" else desc(sort_col))
-    stmt = stmt.offset((max(1, page) - 1) * max(1, min(limit, 200))).limit(max(1, min(limit, 200)))
+    if full:
+        stmt = stmt.limit(5000)
+    else:
+        stmt = stmt.offset((max(1, page) - 1) * max(1, min(limit, 200))).limit(max(1, min(limit, 200)))
 
     items = list((await db.execute(stmt)).scalars().all())
     return await enhance_inventory_products(db, items), total

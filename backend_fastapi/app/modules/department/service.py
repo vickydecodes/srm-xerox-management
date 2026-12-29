@@ -62,6 +62,7 @@ async def get_all_departments(
     role: str | None,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     sort_by: str | None = None,
     order: str = "asc",
@@ -89,6 +90,7 @@ async def get_all_departments(
         Department,
         page=page,
         limit=limit,
+        full=full,
         search=search,
         searchable_fields=("name", "code"),
         filters=filters,
@@ -171,11 +173,42 @@ async def erase_department(db: AsyncSession, dept_id: str) -> Department | None:
     return dept
 
 
-def apply_credit_balance(dept: Department) -> None:
-    if (dept.creditBalance or 0) > 0 and (dept.outstandingCredit or 0) > 0:
-        deduct = min(dept.creditBalance, dept.outstandingCredit)
-        dept.creditBalance -= deduct
-        dept.outstandingCredit -= deduct
+async def apply_credit_balance(db: AsyncSession, dept: Department) -> None:
+    """Apply advance creditBalance against the oldest approved UNPAID CREDIT bills."""
+    if float(dept.creditBalance or 0) <= 0:
+        return
+
+    unpaid = (
+        await db.execute(
+            text(
+                'SELECT "_id" AS id, total FROM "Bill" '
+                'WHERE department = :dept_id AND "paymentMethod" = \'CREDIT\' '
+                'AND status = \'UNPAID\' AND "approvalStatus" = \'approved\' AND deleted = false '
+                'ORDER BY "createdAt" ASC FOR UPDATE'
+            ),
+            {"dept_id": dept.id},
+        )
+    ).mappings().all()
+
+    for bill in unpaid:
+        if float(dept.creditBalance or 0) <= 0:
+            break
+        b_total = float(bill["total"] or 0)
+        if float(dept.creditBalance or 0) >= b_total:
+            dept.creditBalance = float(dept.creditBalance or 0) - b_total
+            dept.outstandingCredit = max(0.0, float(dept.outstandingCredit or 0) - b_total)
+            await db.execute(
+                text('UPDATE "Bill" SET status = \'PAID\' WHERE "_id" = :id'),
+                {"id": bill["id"]},
+            )
+        else:
+            break
+
+    # If leftover outstandingCredit still exists without matching unpaid bill rows, reconcile safely
+    if not unpaid and float(dept.creditBalance or 0) > 0 and float(dept.outstandingCredit or 0) > 0:
+        deduct = min(float(dept.creditBalance), float(dept.outstandingCredit))
+        dept.creditBalance = float(dept.creditBalance) - deduct
+        dept.outstandingCredit = float(dept.outstandingCredit) - deduct
 
 
 async def clear_credit(
@@ -189,7 +222,9 @@ async def clear_credit(
     other_payment_method: str | None = None,
     remarks: str | None = None,
 ) -> Department | None:
-    dept = await get_department_by_id(db, dept_id)
+    dept = (
+        await db.execute(select(Department).where(Department.id == dept_id).with_for_update())
+    ).scalar_one_or_none()
     if not dept:
         return None
 
@@ -201,7 +236,7 @@ async def clear_credit(
             await db.execute(
                 text(
                     'SELECT "_id" AS id, code, department, "paymentMethod", status, total '
-                    'FROM "Bill" WHERE "_id" = ANY(:ids)'
+                    'FROM "Bill" WHERE "_id" = ANY(:ids) FOR UPDATE'
                 ),
                 {"ids": ids},
             )
@@ -251,7 +286,7 @@ async def clear_credit(
                     'SELECT "_id" AS id, total FROM "Bill" '
                     'WHERE department = :dept_id AND "paymentMethod" = \'CREDIT\' '
                     'AND status = \'UNPAID\' AND "approvalStatus" = \'approved\' AND deleted = false '
-                    'ORDER BY "createdAt" ASC'
+                    'ORDER BY "createdAt" ASC FOR UPDATE'
                 ),
                 {"dept_id": dept_id},
             )

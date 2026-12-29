@@ -25,6 +25,7 @@ async def create_service(
 async def get_all_services(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=200),
+    full: bool = Query(False),
     search: str | None = None,
     sortBy: str | None = None,
     order: str = "asc",
@@ -36,11 +37,17 @@ async def get_all_services(
     db: AsyncSession = Depends(get_db),
 ):
     items, total = await service.get_all_services(
-        db, role=user.get("role"), page=page, limit=limit,
+        db, role=user.get("role"), page=page, limit=limit, full=full,
         search=search, sort_by=sortBy, order=order,
         unit=unit, is_work_order=isWorkOrder, active=active, deleted=deleted,
     )
-    return send_paginated("service", [service.serialize_service(i) for i in items], total=total, page=page, limit=limit)
+    return send_paginated(
+        "service",
+        [service.serialize_service(i) for i in items],
+        total=total,
+        page=1 if full else page,
+        limit=max(total, 1) if full else limit,
+    )
 
 
 @router.get("/{service_id}")

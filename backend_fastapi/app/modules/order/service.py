@@ -201,6 +201,7 @@ async def get_all_orders(
     *,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     sort_by: str = "createdAt",
     sort_order: str = "desc",
@@ -235,6 +236,7 @@ async def get_all_orders(
         model_cls,
         page=page,
         limit=limit,
+        full=full,
         search=search,
         searchable_fields=searchable,
         filters=filters,
@@ -242,12 +244,14 @@ async def get_all_orders(
         order=sort_order,
         include_deleted=deleted,
     )
+    eff_limit = max(total, 1) if full else limit
+    eff_page = 1 if full else page
     return {
         "data": await enhance_orders(db, items),
         "total": total,
-        "page": page,
-        "limit": limit,
-        "totalPages": max(1, (total + limit - 1) // limit),
+        "page": eff_page,
+        "limit": eff_limit,
+        "totalPages": 1 if full else max(1, (total + limit - 1) // limit),
     }
 
 
@@ -369,7 +373,7 @@ async def submit_order(
         proofs = item_attachments
         order.proofs = proofs
 
-    if not proofs:
+    if not proofs and model_cls is not XeroxOrder:
         raise HTTPException(
             status_code=400,
             detail="Order cannot be submitted without at least one proof document (Image or PDF)",
@@ -528,7 +532,7 @@ async def mark_order_ready_for_pickup(
 async def mark_order_delivered(
     db: AsyncSession, order_id: str, model_cls: OrderModelType = Order
 ) -> dict[str, Any] | None:
-    res = await db.execute(select(model_cls).where(model_cls._id == order_id))
+    res = await db.execute(select(model_cls).where(model_cls._id == order_id).with_for_update())
     order = res.scalar_one_or_none()
     if not order:
         return None
@@ -540,16 +544,18 @@ async def mark_order_delivered(
 
     if order.bill:
         bill_res = await db.execute(
-            text('SELECT total, "paymentMethod", "approvalStatus" FROM "Bill" WHERE _id = :bid'),
+            text('SELECT total, "paymentMethod", "approvalStatus" FROM "Bill" WHERE _id = :bid FOR UPDATE'),
             {"bid": order.bill},
         )
         bill_row = bill_res.first()
         if bill_row and bill_row.paymentMethod == "CREDIT" and bill_row.approvalStatus == "approved":
-            dept_res = await db.execute(select(Department).where(Department.id == order.department))
+            dept_res = await db.execute(
+                select(Department).where(Department.id == order.department).with_for_update()
+            )
             dept = dept_res.scalar_one_or_none()
             if dept:
-                dept.outstandingCredit += float(bill_row.total or 0)
-                apply_credit_balance(dept)
+                dept.outstandingCredit = float(dept.outstandingCredit or 0) + float(bill_row.total or 0)
+                await apply_credit_balance(db, dept)
 
     await db.commit()
     await db.refresh(order)

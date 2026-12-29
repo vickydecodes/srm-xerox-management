@@ -25,6 +25,7 @@ async def create_branch(
 async def get_all_branches(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=200),
+    full: bool = Query(False),
     search: str | None = None,
     sortBy: str | None = None,
     order: str = "asc",
@@ -38,6 +39,7 @@ async def get_all_branches(
         role=user.get("role"),
         page=page,
         limit=limit,
+        full=full,
         search=search,
         sort_by=sortBy,
         order=order,
@@ -48,8 +50,8 @@ async def get_all_branches(
         "branch",
         [service.serialize_branch(b) for b in branches],
         total=total,
-        page=page,
-        limit=limit,
+        page=1 if full else page,
+        limit=max(total, 1) if full else limit,
     )
 
 

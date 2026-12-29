@@ -239,21 +239,21 @@ async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -
 
     order_obj: Any = None
     if data.get("order"):
-        res = await db.execute(select(Order).where(Order._id == data["order"]))
+        res = await db.execute(select(Order).where(Order._id == data["order"]).with_for_update())
         order_obj = res.scalar_one_or_none()
         if not order_obj:
             raise HTTPException(status_code=404, detail="Order not found")
         if order_obj.bill:
             raise HTTPException(status_code=400, detail="Order is already billed")
     elif data.get("eventOrder"):
-        res = await db.execute(select(EventOrder).where(EventOrder._id == data["eventOrder"]))
+        res = await db.execute(select(EventOrder).where(EventOrder._id == data["eventOrder"]).with_for_update())
         order_obj = res.scalar_one_or_none()
         if not order_obj:
             raise HTTPException(status_code=404, detail="Event order not found")
         if order_obj.bill:
             raise HTTPException(status_code=400, detail="Event order is already billed")
     elif data.get("xeroxOrder"):
-        res = await db.execute(select(XeroxOrder).where(XeroxOrder._id == data["xeroxOrder"]))
+        res = await db.execute(select(XeroxOrder).where(XeroxOrder._id == data["xeroxOrder"]).with_for_update())
         order_obj = res.scalar_one_or_none()
         if not order_obj:
             raise HTTPException(status_code=404, detail="Xerox order not found")
@@ -262,7 +262,7 @@ async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -
 
     dept_obj: Department | None = None
     if data.get("department"):
-        res = await db.execute(select(Department).where(Department.id == data["department"]))
+        res = await db.execute(select(Department).where(Department.id == data["department"]).with_for_update())
         dept_obj = res.scalar_one_or_none()
         if not dept_obj and data["paymentMethod"] == "CREDIT" and not is_linked:
             raise HTTPException(status_code=404, detail="Department not found")
@@ -329,7 +329,7 @@ async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -
 
     if data["paymentMethod"] == "CREDIT" and dept_obj and not is_linked and approval_status == "approved":
         dept_obj.outstandingCredit = (dept_obj.outstandingCredit or 0.0) + total
-        apply_credit_balance(dept_obj)
+        await apply_credit_balance(db, dept_obj)
 
     if order_obj:
         if not order_obj.shop and shop:
@@ -345,7 +345,7 @@ async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -
 async def approve_credit_bill(
     db: AsyncSession, bill_id: str, user_id: str, remarks: str | None = None
 ) -> dict[str, Any] | None:
-    res = await db.execute(select(Bill).where(Bill.id == bill_id))
+    res = await db.execute(select(Bill).where(Bill.id == bill_id).with_for_update())
     bill = res.scalar_one_or_none()
     if not bill:
         return None
@@ -359,12 +359,12 @@ async def approve_credit_bill(
         bill.remarks = remarks
 
     if bill.department and not bill.order and not bill.eventOrder and not bill.xeroxOrder:
-        d_res = await db.execute(select(Department).where(Department.id == bill.department))
+        d_res = await db.execute(select(Department).where(Department.id == bill.department).with_for_update())
         dept = d_res.scalar_one_or_none()
         if not dept:
             raise HTTPException(status_code=404, detail="Department not found")
         dept.outstandingCredit = (dept.outstandingCredit or 0.0) + bill.total
-        apply_credit_balance(dept)
+        await apply_credit_balance(db, dept)
 
     await db.commit()
     await db.refresh(bill)
@@ -398,6 +398,7 @@ async def get_all_bills(
     *,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     sort_by: str = "createdAt",
     sort_order: str = "desc",
@@ -494,15 +495,18 @@ async def get_all_bills(
     }
     sort_col = allowed_sort.get(sort_by, Bill.createdAt)
     stmt = stmt.order_by(sort_col.asc() if sort_order.lower() == "asc" else sort_col.desc())
-    stmt = stmt.offset((page - 1) * limit).limit(limit)
+    if full:
+        stmt = stmt.limit(5000)
+    else:
+        stmt = stmt.offset((page - 1) * limit).limit(limit)
 
     total = (await db.execute(count_stmt)).scalar() or 0
     rows = list((await db.execute(stmt)).scalars())
     return {
         "data": await enhance_bills(db, rows),
         "total": total,
-        "page": page,
-        "limit": limit,
+        "page": 1 if full else page,
+        "limit": max(total, 1) if full else limit,
     }
 
 
@@ -533,7 +537,7 @@ async def get_bills_by_department(
 
 
 async def update_bill(db: AsyncSession, bill_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
-    res = await db.execute(select(Bill).where(Bill.id == bill_id))
+    res = await db.execute(select(Bill).where(Bill.id == bill_id).with_for_update())
     bill = res.scalar_one_or_none()
     if not bill:
         return None
@@ -572,7 +576,7 @@ async def update_bill(db: AsyncSession, bill_id: str, data: dict[str, Any]) -> d
     bill.total = (bill.subtotal or 0.0) - (bill.discount or 0.0) + (bill.tax or 0.0)
 
     if bill.paymentMethod == "CREDIT" and bill.department and old_status != bill.status:
-        d_res = await db.execute(select(Department).where(Department.id == bill.department))
+        d_res = await db.execute(select(Department).where(Department.id == bill.department).with_for_update())
         dept = d_res.scalar_one_or_none()
         if dept:
             if old_status != "PAID" and bill.status == "PAID":

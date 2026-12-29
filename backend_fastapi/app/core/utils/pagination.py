@@ -13,6 +13,7 @@ async def paginate_query(
     *,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     searchable_fields: Sequence[str] = (),
     filters: dict[str, Any] | None = None,
@@ -75,9 +76,12 @@ async def paginate_query(
             order_clauses.append(asc(model.id) if is_asc else desc(model.id))
         stmt = stmt.order_by(*order_clauses)
 
-    safe_page = max(1, page)
-    safe_limit = max(1, min(limit, 200))
-    stmt = stmt.offset((safe_page - 1) * safe_limit).limit(safe_limit)
+    if full:
+        stmt = stmt.limit(5000)
+    else:
+        safe_page = max(1, page)
+        safe_limit = max(1, min(limit, 200))
+        stmt = stmt.offset((safe_page - 1) * safe_limit).limit(safe_limit)
 
     items = list((await db.execute(stmt)).scalars().all())
     return items, total

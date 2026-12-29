@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 from typing import Any, Literal
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 def _parse_json_if_needed(v: Any) -> Any:
@@ -49,6 +49,7 @@ class OrderItemSchema(BaseModel):
     name: str = Field(..., min_length=1)
     quantity: float = Field(..., ge=0)
     price: float = Field(..., ge=0)
+    total: float | None = Field(default=None, ge=0)
     size: str | None = None
     customSize: str | None = None
     customPriceAdded: bool = False
@@ -56,6 +57,12 @@ class OrderItemSchema(BaseModel):
     customHeight: float | None = None
     customUnit: str | None = None
     customRate: float | None = None
+    pages: float | None = Field(default=None, ge=0)
+    copies: float | None = Field(default=None, ge=0)
+    paperSize: str | None = None
+    colorMode: str | None = None
+    printSide: str | None = None
+    binding: str | None = None
     attachment: Any = None
 
 
@@ -67,6 +74,8 @@ class CreateOrderSchema(BaseModel):
     purpose: str | None = None
     eventName: str | None = None
     eventDate: datetime | None = None
+    eventStartDate: datetime | None = None
+    eventEndDate: datetime | None = None
     approvedReferralNumber: str | None = None
     approvedDate: datetime | None = None
     attachmentEmail: EmailStr | None = None
@@ -75,10 +84,23 @@ class CreateOrderSchema(BaseModel):
     items: list[OrderItemSchema] = Field(default_factory=list)
     proofs: list[ProofSchema] = Field(default_factory=list)
 
-    @field_validator("eventDate", "approvedDate", mode="before")
+    @model_validator(mode="before")
+    @classmethod
+    def map_event_date_alias(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            data = dict(data)
+            if not data.get("eventDate") and data.get("eventStartDate"):
+                data["eventDate"] = data["eventStartDate"]
+            if not data.get("self_supports") and data.get("sponsors"):
+                data["self_supports"] = data["sponsors"]
+        return data
+
+    @field_validator("eventDate", "eventStartDate", "eventEndDate", "approvedDate", "attachmentEmail", mode="before")
     @classmethod
     def empty_str_to_none(cls, v: Any) -> Any:
         if v == "" or v is None:
+            return None
+        if isinstance(v, str) and not v.strip():
             return None
         return v
 
@@ -99,12 +121,21 @@ class CreateOrderSchema(BaseModel):
         return _parse_json_if_needed(v)
 
 
+class CreateEventOrderSchema(CreateOrderSchema):
+    eventName: str = Field(..., min_length=1)
+    eventDate: datetime
+    approvedReferralNumber: str = Field(..., min_length=1)
+    approvedDate: datetime
+
+
 class UpdateOrderSchema(BaseModel):
     orderType: Literal["WORK_ORDER", "XEROX_ORDER"] | None = None
     shop: str | None = None
     purpose: str | None = None
     eventName: str | None = None
     eventDate: datetime | None = None
+    eventStartDate: datetime | None = None
+    eventEndDate: datetime | None = None
     approvedReferralNumber: str | None = None
     approvedDate: datetime | None = None
     attachmentEmail: EmailStr | None = None
@@ -113,10 +144,23 @@ class UpdateOrderSchema(BaseModel):
     items: list[OrderItemSchema] | None = None
     proofs: list[ProofSchema] | None = None
 
-    @field_validator("eventDate", "approvedDate", mode="before")
+    @model_validator(mode="before")
+    @classmethod
+    def map_event_date_alias(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            data = dict(data)
+            if not data.get("eventDate") and data.get("eventStartDate"):
+                data["eventDate"] = data["eventStartDate"]
+            if "self_supports" not in data and data.get("sponsors") is not None:
+                data["self_supports"] = data["sponsors"]
+        return data
+
+    @field_validator("eventDate", "eventStartDate", "eventEndDate", "approvedDate", "attachmentEmail", mode="before")
     @classmethod
     def empty_str_to_none(cls, v: Any) -> Any:
         if v == "" or v is None:
+            return None
+        if isinstance(v, str) and not v.strip():
             return None
         return v
 

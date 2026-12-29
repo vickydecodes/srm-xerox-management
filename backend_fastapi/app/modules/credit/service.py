@@ -79,6 +79,7 @@ async def get_all_credit_payments(
     *,
     page: int = 1,
     limit: int = 10,
+    full: bool = False,
     search: str | None = None,
     sort_by: str = "createdAt",
     sort_order: str = "desc",
@@ -127,15 +128,18 @@ async def get_all_credit_payments(
     }
     sort_col = allowed_sort.get(sort_by, CreditPayment.createdAt)
     stmt = stmt.order_by(sort_col.asc() if sort_order.lower() == "asc" else sort_col.desc())
-    stmt = stmt.offset((page - 1) * limit).limit(limit)
+    if full:
+        stmt = stmt.limit(5000)
+    else:
+        stmt = stmt.offset((page - 1) * limit).limit(limit)
 
     total = (await db.execute(count_stmt)).scalar() or 0
     rows = list((await db.execute(stmt)).scalars())
     return {
         "data": await enhance_credits(db, rows),
         "total": total,
-        "page": page,
-        "limit": limit,
+        "page": 1 if full else page,
+        "limit": max(total, 1) if full else limit,
     }
 
 

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
-from slowapi.middleware import SlowAPIMiddleware
+from slowapi.middleware import SlowAPIASGIMiddleware
 
 from app.api.v1.router import api_v1_router
 from app.config.database import engine
@@ -40,7 +40,7 @@ app = FastAPI(
 app.state.limiter = limiter
 register_exception_handlers(app)
 
-app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(SlowAPIASGIMiddleware)
 app.add_middleware(MaintenanceMiddleware)
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(RequestIDMiddleware)

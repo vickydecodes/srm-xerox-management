@@ -85,6 +85,7 @@ async def create_user(
 async def get_all_users(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=200),
+    full: bool = Query(False),
     search: str | None = None,
     sortBy: str | None = None,
     order: str = "asc",
@@ -103,6 +104,7 @@ async def get_all_users(
         caller_role=current_user.get("role"),
         page=page,
         limit=limit,
+        full=full,
         search=search,
         sort_by=sortBy,
         order=order,
@@ -113,7 +115,13 @@ async def get_all_users(
         active=active,
         deleted=deleted,
     )
-    return send_paginated("user", items, total=total, page=page, limit=limit)
+    return send_paginated(
+        "user",
+        items,
+        total=total,
+        page=1 if full else page,
+        limit=max(total, 1) if full else limit,
+    )
 
 
 @router.get("/{user_id}")

@@ -23,10 +23,22 @@ from app.modules.setting import service as setting_service
 from app.modules.order.models import EventOrder, Order, XeroxOrder
 from app.modules.order.schemas import (
     ApproveActionSchema,
+    CreateEventOrderSchema,
     CreateOrderSchema,
     UpdateOrderSchema,
     VerifyProofSchema,
 )
+
+MAX_FORM_PART_SIZE = 50 * 1024 * 1024  # 50MB text field limit (base64 proofs/items)
+
+
+def _format_validation_error(exc: ValidationError) -> str:
+    parts = []
+    for err in exc.errors():
+        loc = ".".join(str(x) for x in err.get("loc", []))
+        msg = err.get("msg", "Invalid value")
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join(parts) or "Validation failed"
 
 
 async def _parse_order_request(
@@ -36,7 +48,7 @@ async def _parse_order_request(
 ) -> dict[str, Any]:
     content_type = (request.headers.get("content-type") or "").lower()
     if "multipart/form-data" in content_type:
-        form = await request.form()
+        form = await request.form(max_part_size=MAX_FORM_PART_SIZE)
         raw_data: dict[str, Any] = {}
         proof_files: list[tuple[str, UploadFile]] = []
         item_files: list[tuple[str, UploadFile]] = []
@@ -53,7 +65,7 @@ async def _parse_order_request(
         try:
             validated = schema_cls(**raw_data)
         except ValidationError as exc:
-            raise HTTPException(status_code=422, detail=exc.errors())
+            raise HTTPException(status_code=400, detail=_format_validation_error(exc))
 
         data = validated.model_dump(exclude_unset=True)
 
@@ -96,7 +108,7 @@ async def _parse_order_request(
     try:
         validated = schema_cls(**body)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors())
+        raise HTTPException(status_code=400, detail=_format_validation_error(exc))
     return validated.model_dump(exclude_unset=True)
 
 
@@ -156,7 +168,8 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ):
-        data = await _parse_order_request(request, CreateOrderSchema, current_user["role"])
+        create_schema = CreateEventOrderSchema if model_cls is EventOrder else CreateOrderSchema
+        data = await _parse_order_request(request, create_schema, current_user["role"])
         order = await service.create_order(db, data, current_user["id"], model_cls=model_cls)
         return send_created("Order", order)
 
@@ -164,8 +177,10 @@ def build_order_router(
     async def get_all_orders(
         page: int = Query(1, ge=1),
         limit: int = Query(10, ge=1, le=100),
+        full: bool = Query(False),
         search: str | None = Query(None),
         sortBy: str = Query("createdAt"),
+        order: str | None = Query(None),
         sortOrder: str = Query("desc"),
         orderType: str | None = Query(None),
         department: str | None = Query(None),
@@ -212,9 +227,10 @@ def build_order_router(
             model_cls=model_cls,
             page=page,
             limit=limit,
+            full=full,
             search=search,
             sort_by=sortBy,
-            sort_order=sortOrder,
+            sort_order=order or sortOrder,
             order_type=effective_order_type,
             department=effective_dept,
             branch=effective_branch,
@@ -481,7 +497,7 @@ def build_order_router(
             raise HTTPException(status_code=404, detail="Order not found")
         _ensure_order_access(current_user, existing, model_cls)
 
-        form = await request.form()
+        form = await request.form(max_part_size=MAX_FORM_PART_SIZE)
         files = [v for _, v in form.multi_items() if isinstance(v, UploadFile)]
         if not files:
             raise HTTPException(status_code=400, detail="No proof documents uploaded")

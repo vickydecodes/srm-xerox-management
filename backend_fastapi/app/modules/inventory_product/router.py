@@ -25,6 +25,7 @@ async def create_inventory_product(
 async def get_all_inventory_products(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=200),
+    full: bool = Query(False),
     search: str | None = None,
     sortBy: str | None = None,
     order: str = "desc",
@@ -35,11 +36,17 @@ async def get_all_inventory_products(
     db: AsyncSession = Depends(get_db),
 ):
     items, total = await service.get_all_inventory_products(
-        db, role=user.get("role"), page=page, limit=limit,
+        db, role=user.get("role"), page=page, limit=limit, full=full,
         search=search, sort_by=sortBy, order=order,
         inventory=inventory, product=product, active=active,
     )
-    return send_paginated("inventoryProduct", items, total=total, page=page, limit=limit)
+    return send_paginated(
+        "inventoryProduct",
+        items,
+        total=total,
+        page=1 if full else page,
+        limit=max(total, 1) if full else limit,
+    )
 
 
 @router.get("/{ip_id}")
