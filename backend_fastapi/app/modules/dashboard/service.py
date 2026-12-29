@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,10 @@ from app.modules.user.models import User
 
 def _parse_dt(val: str) -> datetime:
     cleaned = val.replace("Z", "")
-    dt = datetime.fromisoformat(cleaned)
+    try:
+        dt = datetime.fromisoformat(cleaned)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid date format: {val}")
     if dt.tzinfo is not None:
         return dt.astimezone(timezone.utc).replace(tzinfo=None)
     return dt

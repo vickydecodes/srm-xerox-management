@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
 from typing import Any
+from fastapi import HTTPException
 from sqlalchemy import asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.pagination import _escape_like
 from app.modules.inventory_product.models import Inventory, InventoryProduct
 from app.modules.product.models import Product
 
@@ -82,10 +84,26 @@ async def _default_inventory_id(db: AsyncSession) -> str:
 
 async def create_inventory_product(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
     inv_id = data.get("inventory") or await _default_inventory_id(db)
+    variant = data.get("variant") or None
+    dup_conds = [
+        InventoryProduct.inventory == inv_id,
+        InventoryProduct.product == data["product"],
+        InventoryProduct.deleted.is_(False),
+    ]
+    if variant is None:
+        dup_conds.append(InventoryProduct.variant.is_(None))
+    else:
+        dup_conds.append(InventoryProduct.variant == variant)
+    existing = (await db.execute(select(InventoryProduct.id).where(*dup_conds).limit(1))).scalar_one_or_none()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Inventory product with this variant already exists", "code": "DUPLICATE_KEY"},
+        )
     ip = InventoryProduct(
         inventory=inv_id,
         product=data["product"],
-        variant=data.get("variant"),
+        variant=variant,
         quantity=float(data.get("quantity", 0)),
         price=float(data.get("price", 0)),
     )
@@ -124,18 +142,26 @@ async def get_all_inventory_products(
         conditions.append(InventoryProduct.active.is_(active))
 
     if search:
-        term = f"%{search.strip()}%"
-        matched_prod_ids = (
-            await db.execute(select(Product.id).where(Product.name.ilike(term)))
-        ).scalars().all()
-        conditions.append(InventoryProduct.product.in_(list(matched_prod_ids) or ["__NONE__"]))
+        cleaned = search.strip()
+        if cleaned:
+            term = f"%{_escape_like(cleaned)}%"
+            matched_prod_ids = (
+                await db.execute(select(Product.id).where(Product.name.ilike(term, escape="\\")))
+            ).scalars().all()
+            conditions.append(InventoryProduct.product.in_(list(matched_prod_ids) or ["__NONE__"]))
 
     stmt = stmt.where(*conditions)
     count_stmt = count_stmt.where(*conditions)
     total = (await db.execute(count_stmt)).scalar() or 0
 
-    sort_col_name = sort_by if (sort_by and hasattr(InventoryProduct, sort_by)) else "createdAt"
-    sort_col = getattr(InventoryProduct, sort_col_name)
+    allowed_sort = {
+        "quantity": InventoryProduct.quantity,
+        "price": InventoryProduct.price,
+        "active": InventoryProduct.active,
+        "createdAt": InventoryProduct.createdAt,
+        "updatedAt": InventoryProduct.updatedAt,
+    }
+    sort_col = allowed_sort.get(sort_by or "", InventoryProduct.createdAt)
     stmt = stmt.order_by(asc(sort_col) if str(order).lower() == "asc" else desc(sort_col))
     if full:
         stmt = stmt.limit(5000)

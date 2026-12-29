@@ -31,15 +31,17 @@ async def get_all_services(
     order: str = "asc",
     unit: str | None = None,
     isWorkOrder: bool | None = None,
+    is_work_order: bool | None = None,
     active: bool | None = None,
     deleted: bool | None = None,
     user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    effective_work_order = isWorkOrder if isWorkOrder is not None else is_work_order
     items, total = await service.get_all_services(
         db, role=user.get("role"), page=page, limit=limit, full=full,
         search=search, sort_by=sortBy, order=order,
-        unit=unit, is_work_order=isWorkOrder, active=active, deleted=deleted,
+        unit=unit, is_work_order=effective_work_order, active=active, deleted=deleted,
     )
     return send_paginated(
         "service",

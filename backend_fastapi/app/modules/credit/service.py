@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.utils.pagination import _escape_like
 from app.modules.credit.models import CreditPayment
 from app.modules.department.models import Department
 from app.modules.user.models import User
@@ -116,9 +117,11 @@ async def get_all_credit_payments(
         stmt = stmt.where(CreditPayment.paidBy == paid_by)
         count_stmt = count_stmt.where(CreditPayment.paidBy == paid_by)
     if search:
-        pattern = f"%{search}%"
-        stmt = stmt.where(CreditPayment.remarks.ilike(pattern))
-        count_stmt = count_stmt.where(CreditPayment.remarks.ilike(pattern))
+        cleaned = search.strip()
+        if cleaned:
+            pattern = f"%{_escape_like(cleaned)}%"
+            stmt = stmt.where(CreditPayment.remarks.ilike(pattern, escape="\\"))
+            count_stmt = count_stmt.where(CreditPayment.remarks.ilike(pattern, escape="\\"))
 
     allowed_sort = {
         "amount": CreditPayment.amount,

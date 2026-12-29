@@ -124,6 +124,9 @@ async def set_branch_active_status(
     if not branch:
         return None
     branch.active = active
+    if active:
+        branch.deleted = False
+        branch.deletedAt = None
     branch.updatedAt = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(branch)

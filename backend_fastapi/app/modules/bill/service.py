@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.utils.pagination import _escape_like
 from app.modules.bill.models import Bill, BillItem
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
@@ -482,9 +483,11 @@ async def get_all_bills(
         stmt = stmt.where(Bill.createdBy == created_by)
         count_stmt = count_stmt.where(Bill.createdBy == created_by)
     if search:
-        pattern = f"%{search}%"
-        stmt = stmt.where(Bill.code.ilike(pattern))
-        count_stmt = count_stmt.where(Bill.code.ilike(pattern))
+        cleaned = search.strip()
+        if cleaned:
+            pattern = f"%{_escape_like(cleaned)}%"
+            stmt = stmt.where(Bill.code.ilike(pattern, escape="\\"))
+            count_stmt = count_stmt.where(Bill.code.ilike(pattern, escape="\\"))
 
     allowed_sort = {
         "createdAt": Bill.createdAt,
@@ -706,9 +709,21 @@ async def get_department_bill_report(
     if status and status != "ALL":
         stmt = stmt.where(Bill.status == status)
     if from_date:
-        stmt = stmt.where(Bill.createdAt >= datetime.fromisoformat(from_date.replace("Z", "")))
+        try:
+            dt_from = datetime.fromisoformat(from_date.replace("Z", ""))
+            if dt_from.tzinfo is not None:
+                dt_from = dt_from.astimezone(timezone.utc).replace(tzinfo=None)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid from date: {from_date}")
+        stmt = stmt.where(Bill.createdAt >= dt_from)
     if to_date:
-        stmt = stmt.where(Bill.createdAt <= datetime.fromisoformat(to_date.replace("Z", "")))
+        try:
+            dt_to = datetime.fromisoformat(to_date.replace("Z", ""))
+            if dt_to.tzinfo is not None:
+                dt_to = dt_to.astimezone(timezone.utc).replace(tzinfo=None)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid to date: {to_date}")
+        stmt = stmt.where(Bill.createdAt <= dt_to)
     stmt = stmt.order_by(Bill.createdAt.desc())
 
     bills = list((await db.execute(stmt)).scalars())

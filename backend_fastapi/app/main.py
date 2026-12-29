@@ -17,6 +17,7 @@ from app.core.middlewares.csrf import CSRFMiddleware
 from app.core.middlewares.maintenance import MaintenanceMiddleware
 from app.core.middlewares.rate_limit import limiter
 from app.core.middlewares.request_id import RequestIDMiddleware
+from app.core.middlewares.security_headers import SecurityHeadersMiddleware
 from app.modules.health.router import router as health_router
 
 
@@ -43,6 +44,7 @@ register_exception_handlers(app)
 app.add_middleware(SlowAPIASGIMiddleware)
 app.add_middleware(MaintenanceMiddleware)
 app.add_middleware(CSRFMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
@@ -66,4 +68,4 @@ async def serve_upload(file_path: str, _user: dict = Depends(get_current_user)):
     if not target.is_relative_to(base_dir) or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
 
-    return FileResponse(target)
+    return FileResponse(target, headers={"X-Content-Type-Options": "nosniff"})

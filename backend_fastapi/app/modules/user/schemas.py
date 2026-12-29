@@ -1,5 +1,5 @@
-from typing import Literal
-from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Any, Literal
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 RoleLiteral = Literal[
     "super_admin",
@@ -13,7 +13,7 @@ RoleLiteral = Literal[
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=2)
-    email: str = Field(min_length=3)
+    email: EmailStr
     phone: str = Field(min_length=10)
     address: str | None = None
     login_id: str | None = None
@@ -23,10 +23,10 @@ class UserCreate(BaseModel):
     department: str | None = None
     shop: str | None = None
 
-    @field_validator("name", "email", "phone", "address", "login_id", "branch", "department", "shop")
+    @field_validator("name", "email", "phone", "address", "login_id", "branch", "department", "shop", mode="before")
     @classmethod
-    def strip_whitespace(cls, v: str | None) -> str | None:
-        return v.strip() if v is not None else None
+    def strip_whitespace(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def validate_role_requirements(self):
@@ -41,7 +41,7 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2)
-    email: str | None = Field(default=None, min_length=3)
+    email: EmailStr | None = None
     phone: str | None = Field(default=None, min_length=10)
     address: str | None = None
     password: str | None = Field(default=None, min_length=6)
@@ -50,10 +50,10 @@ class UserUpdate(BaseModel):
     department: str | None = None
     shop: str | None = None
 
-    @field_validator("name", "email", "phone", "address", "branch", "department", "shop")
+    @field_validator("name", "email", "phone", "address", "branch", "department", "shop", mode="before")
     @classmethod
-    def strip_whitespace(cls, v: str | None) -> str | None:
-        return v.strip() if v is not None else None
+    def strip_whitespace(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
 
 
 class UserActiveStatus(BaseModel):
