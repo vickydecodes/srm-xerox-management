@@ -91,8 +91,8 @@ async def adjust_stock_for_bill(
                         if not raw_mid:
                             continue
                         m_id = material_id_map.get(raw_mid, raw_mid)
-                        m_qty = int(qty * float(m.get("quantity") or 1))
-                        qty_map[m_id] = qty_map.get(m_id, 0) + m_qty
+                        m_qty = qty * float(m.get("quantity") or 1)
+                        qty_map[m_id] = qty_map.get(m_id, 0.0) + m_qty
         return qty_map
 
     old_map = build_qty_map(old_items)
@@ -202,7 +202,7 @@ async def enhance_bills(db: AsyncSession, bills: list[Bill]) -> list[dict[str, A
     if user_ids:
         res = await db.execute(select(User).where(User.id.in_(user_ids)))
         users = {
-            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
+            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role, "shop": u.shop}
             for u in res.scalars()
         }
 

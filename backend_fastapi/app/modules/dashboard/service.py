@@ -57,28 +57,57 @@ async def _load_bills_with_items(
         return []
 
     bill_ids = [b.id for b in bills]
+    branch_ids = {b.branch for b in bills if b.branch}
+    dept_ids = {b.department for b in bills if b.department}
+    user_ids = {b.createdBy for b in bills if b.createdBy}
+
     items_res = await db.execute(select(BillItem).where(BillItem.bill.in_(bill_ids)))
     items_map: dict[str, list[dict[str, Any]]] = {}
     for bi in items_res.scalars():
         items_map.setdefault(bi.bill, []).append(
             {
+                "_id": bi.id,
                 "name": bi.name,
+                "type": bi.type,
                 "quantity": bi.quantity,
                 "price": bi.price,
                 "total": bi.total,
             }
         )
 
+    branches: dict[str, dict[str, Any]] = {}
+    if branch_ids:
+        res = await db.execute(select(Branch).where(Branch.id.in_(branch_ids)))
+        branches = {b.id: {"_id": b.id, "id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
+
+    depts: dict[str, dict[str, Any]] = {}
+    if dept_ids:
+        res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
+        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
+
+    users: dict[str, dict[str, Any]] = {}
+    if user_ids:
+        res = await db.execute(select(User).where(User.id.in_(user_ids)))
+        users = {
+            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
+            for u in res.scalars()
+        }
+
     return [
         {
             "_id": b.id,
             "id": b.id,
             "code": b.code,
+            "subtotal": float(b.subtotal or 0.0),
+            "discount": float(b.discount or 0.0),
+            "tax": float(b.tax or 0.0),
             "total": float(b.total or 0.0),
             "paymentMethod": b.paymentMethod,
             "status": b.status,
-            "branch": b.branch,
-            "department": b.department,
+            "approvalStatus": b.approvalStatus,
+            "branch": branches.get(b.branch, b.branch) if b.branch else None,
+            "department": depts.get(b.department, b.department) if b.department else None,
+            "createdBy": users.get(b.createdBy, b.createdBy) if b.createdBy else None,
             "createdAt": b.createdAt.isoformat() if b.createdAt else None,
             "_dt": b.createdAt,
             "items": items_map.get(b.id, []),

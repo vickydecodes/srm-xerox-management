@@ -257,16 +257,20 @@ def build_order_router(
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
         _ensure_order_access(current_user, order, model_cls)
-        shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
+        shop_id = _extract_ref_id(order.get("shop")) or None
         settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
         settings = setting_service.serialize_setting(settings_obj)
         items = order.get("items") or []
-        subtotal = sum(float(i.get("quantity") or 0) * float(i.get("price") or 0) for i in items)
+        subtotal = sum(
+            float(i.get("total") if i.get("total") is not None else float(i.get("quantity") or 0) * float(i.get("price") or 0))
+            for i in items
+        )
+        file_prefix = "event-order" if model_cls is EventOrder else ("xerox-order" if model_cls is XeroxOrder else "order")
         mapped = {
             **order,
             "code": order.get("code") or order.get("_id") or "-",
             "shop": order.get("shop") if shop_id else {"name": "NOT ASSIGNED"},
-            "createdBy": order.get("createdBy") if shop_id else {"email": "Not assigned"},
+            "createdBy": order.get("createdBy") or {"email": "Not assigned"},
             "subtotal": subtotal,
             "discount": 0.0,
             "tax": 0.0,
@@ -278,7 +282,7 @@ def build_order_router(
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"inline; filename=order-{order_id}.pdf"},
+            headers={"Content-Disposition": f'inline; filename="{file_prefix}-{order_id}.pdf"'},
         )
 
     @router.get("/{order_id}/docx")
@@ -291,16 +295,20 @@ def build_order_router(
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
         _ensure_order_access(current_user, order, model_cls)
-        shop_id = order.get("shop") if isinstance(order.get("shop"), str) else None
+        shop_id = _extract_ref_id(order.get("shop")) or None
         settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
         settings = setting_service.serialize_setting(settings_obj)
         items = order.get("items") or []
-        subtotal = sum(float(i.get("quantity") or 0) * float(i.get("price") or 0) for i in items)
+        subtotal = sum(
+            float(i.get("total") if i.get("total") is not None else float(i.get("quantity") or 0) * float(i.get("price") or 0))
+            for i in items
+        )
+        file_prefix = "event-order" if model_cls is EventOrder else ("xerox-order" if model_cls is XeroxOrder else "order")
         mapped = {
             **order,
             "code": order.get("code") or order.get("_id") or "-",
             "shop": order.get("shop") if shop_id else {"name": "NOT ASSIGNED"},
-            "createdBy": order.get("createdBy") if shop_id else {"email": "Not assigned"},
+            "createdBy": order.get("createdBy") or {"email": "Not assigned"},
             "subtotal": subtotal,
             "discount": 0.0,
             "tax": 0.0,
@@ -312,7 +320,7 @@ def build_order_router(
         return Response(
             content=docx_bytes,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            headers={"Content-Disposition": f"attachment; filename=order-{order_id}.docx"},
+            headers={"Content-Disposition": f'attachment; filename="{file_prefix}-{order_id}.docx"'},
         )
 
     @router.get("/{order_id}")
@@ -453,7 +461,12 @@ def build_order_router(
         if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
         _ensure_order_access(current_user, existing, model_cls)
-        order = await service.mark_order_in_progress(db, order_id, model_cls=model_cls)
+        order = await service.mark_order_in_progress(
+            db,
+            order_id,
+            model_cls=model_cls,
+            shop_id=str(current_user.get("shop") or "") or None,
+        )
         return send_success("Order updated successfully", order)
 
     @router.patch("/{order_id}/ready-for-pickup")

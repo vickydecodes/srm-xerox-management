@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import uuid
 from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,47 @@ from app.modules.shop.models import Shop
 from app.modules.user.models import User
 
 OrderModelType = type[Order] | type[EventOrder] | type[XeroxOrder]
+
+
+async def _next_order_code(db: AsyncSession, model_cls: OrderModelType) -> str:
+    if model_cls is EventOrder:
+        key, prefix = "event_order", "EVO-"
+    elif model_cls is XeroxOrder:
+        key, prefix = "xerox_order", "XO-"
+    else:
+        key, prefix = "order", "ORD-"
+
+    for _ in range(10):
+        seq = (
+            await db.execute(
+                text(
+                    'INSERT INTO "Counter" ("_id", "key", "value") VALUES (:id, :key, 1) '
+                    'ON CONFLICT ("key") DO UPDATE SET "value" = "Counter"."value" + 1 '
+                    'RETURNING "value"'
+                ),
+                {"id": str(uuid.uuid4()), "key": key},
+            )
+        ).scalar_one()
+        candidate = f"{prefix}{int(seq):04d}"
+        exists = (
+            await db.execute(select(model_cls._id).where(model_cls.code == candidate))
+        ).scalar_one_or_none()
+        if not exists:
+            return candidate
+    return f"{prefix}{uuid.uuid4().hex[:6].upper()}"
+
+
+def _normalize_items_totals(items: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for raw in items or []:
+        if not isinstance(raw, dict):
+            continue
+        item = dict(raw)
+        qty = float(item.get("quantity") or 0)
+        price = float(item.get("price") or 0)
+        item["total"] = round(qty * price, 2)
+        out.append(item)
+    return out
 
 
 def _utcnow() -> datetime:
@@ -77,22 +119,25 @@ async def enhance_orders(db: AsyncSession, orders: list[Any]) -> list[dict[str, 
     branches = {}
     if branch_ids:
         res = await db.execute(select(Branch).where(Branch.id.in_(branch_ids)))
-        branches = {b.id: {"_id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
+        branches = {b.id: {"_id": b.id, "id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
 
     depts = {}
     if dept_ids:
         res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
-        depts = {d.id: {"_id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
+        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
 
     shops = {}
     if shop_ids:
         res = await db.execute(select(Shop).where(Shop.id.in_(shop_ids)))
-        shops = {s.id: {"_id": s.id, "name": s.name, "code": s.code} for s in res.scalars()}
+        shops = {s.id: {"_id": s.id, "id": s.id, "name": s.name, "code": s.code} for s in res.scalars()}
 
     users = {}
     if user_ids:
         res = await db.execute(select(User).where(User.id.in_(user_ids)))
-        users = {u.id: {"_id": u.id, "name": u.name, "email": u.email, "role": u.role} for u in res.scalars()}
+        users = {
+            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
+            for u in res.scalars()
+        }
 
     result = []
     for o in orders:
@@ -157,7 +202,7 @@ async def create_order(
         "attachmentEmail": data.get("attachmentEmail"),
         "managementAmount": data.get("managementAmount"),
         "self_supports": data.get("self_supports") or [],
-        "items": data.get("items") or [],
+        "items": _normalize_items_totals(data.get("items") or []),
         "proofs": data.get("proofs") or [],
         "status": "draft",
         "branchAdminApproval": {"status": "pending"},
@@ -226,10 +271,14 @@ async def get_all_orders(
         filters["createdBy"] = created_by
     if status:
         filters["status"] = status
+    if deleted:
+        filters["deleted"] = True
 
     searchable = ["code", "purpose", "attachmentEmail"]
     if hasattr(model_cls, "eventName"):
         searchable.append("eventName")
+    if hasattr(model_cls, "approvedReferralNumber"):
+        searchable.append("approvedReferralNumber")
 
     items, total = await paginate_query(
         db,
@@ -262,7 +311,7 @@ async def get_order_by_id(
     order = res.scalar_one_or_none()
     if not order:
         return None
-    return _serialize_order(order)
+    return await enhance_order(db, order)
 
 
 async def update_order(
@@ -286,6 +335,8 @@ async def update_order(
     for key, value in data.items():
         if key in ("eventDate", "approvedDate"):
             value = _to_naive_utc(value)
+        elif key == "items" and value is not None:
+            value = _normalize_items_totals(value)
         if hasattr(order, key):
             setattr(order, key, value)
 
@@ -379,6 +430,9 @@ async def submit_order(
             detail="Order cannot be submitted without at least one proof document (Image or PDF)",
         )
 
+    if not order.code:
+        order.code = await _next_order_code(db, model_cls)
+    order.items = _normalize_items_totals(items)
     order.status = "pending"
     history = list(order.approvalHistory or [])
     history.append(
@@ -489,9 +543,12 @@ async def super_admin_approve_order(
 
 
 async def mark_order_in_progress(
-    db: AsyncSession, order_id: str, model_cls: OrderModelType = Order
+    db: AsyncSession,
+    order_id: str,
+    model_cls: OrderModelType = Order,
+    shop_id: str | None = None,
 ) -> dict[str, Any] | None:
-    res = await db.execute(select(model_cls).where(model_cls._id == order_id))
+    res = await db.execute(select(model_cls).where(model_cls._id == order_id).with_for_update())
     order = res.scalar_one_or_none()
     if not order:
         return None
@@ -506,6 +563,8 @@ async def mark_order_in_progress(
             detail="Order must be approved by branch admin, manager, or super admin first",
         )
 
+    if shop_id and not order.shop:
+        order.shop = shop_id
     order.status = "in_progress"
     await db.commit()
     await db.refresh(order)

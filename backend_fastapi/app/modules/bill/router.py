@@ -171,7 +171,7 @@ async def download_department_bill_report_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename=department-report-{dept_id}.pdf"},
+        headers={"Content-Disposition": f'inline; filename="department-report-{dept_id}.pdf"'},
     )
 
 
@@ -194,7 +194,7 @@ async def download_department_bill_report_docx(
     return Response(
         content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f"attachment; filename=department-report-{dept_id}.docx"},
+        headers={"Content-Disposition": f'attachment; filename="department-report-{dept_id}.docx"'},
     )
 
 
@@ -235,14 +235,16 @@ async def download_bill_pdf(
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
     await _ensure_bill_access(db, current_user, bill)
-    shop_id = _extract_id(bill.get("shop")) or None
+    shop_id = _extract_id(bill.get("shop")) or (
+        bill["createdBy"].get("shop") if isinstance(bill.get("createdBy"), dict) else None
+    ) or None
     settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
     settings = setting_service.serialize_setting(settings_obj)
     pdf_bytes = await run_in_threadpool(generate_document_pdf_bytes, bill, settings)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename=bill-{bill_id}.pdf"},
+        headers={"Content-Disposition": f'inline; filename="bill-{bill_id}.pdf"'},
     )
 
 
@@ -256,14 +258,16 @@ async def download_bill_docx(
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
     await _ensure_bill_access(db, current_user, bill)
-    shop_id = _extract_id(bill.get("shop")) or None
+    shop_id = _extract_id(bill.get("shop")) or (
+        bill["createdBy"].get("shop") if isinstance(bill.get("createdBy"), dict) else None
+    ) or None
     settings_obj = await setting_service.get_settings(db, shop_id=shop_id)
     settings = setting_service.serialize_setting(settings_obj)
     docx_bytes = await run_in_threadpool(generate_document_docx_bytes, bill, settings)
     return Response(
         content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f"attachment; filename=bill-{bill_id}.docx"},
+        headers={"Content-Disposition": f'attachment; filename="bill-{bill_id}.docx"'},
     )
 
 

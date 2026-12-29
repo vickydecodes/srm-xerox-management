@@ -83,7 +83,7 @@ async def preview_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": "inline; filename=preview.pdf"},
+        headers={"Content-Disposition": 'inline; filename="preview.pdf"'},
     )
 
 
@@ -98,5 +98,5 @@ async def preview_docx(
     return Response(
         content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": "attachment; filename=preview.docx"},
+        headers={"Content-Disposition": 'inline; filename="preview.docx"'},
     )
