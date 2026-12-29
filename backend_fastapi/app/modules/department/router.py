@@ -18,6 +18,7 @@ async def create_department(
     db: AsyncSession = Depends(get_db),
 ):
     branch = payload.branch or user.get("branch") or user.get("branchId") or None
+    _enforce_dept_branch_scope(user, branch)
     dept = await service.create_department(db, payload.name, payload.code, branch)
     return send_created("Department", service.serialize_department(dept))
 
@@ -86,7 +87,10 @@ async def update_department(
     if not existing:
         raise HTTPException(status_code=404, detail="department not found")
     _enforce_dept_branch_scope(caller, existing.branch)
-    dept = await service.update_department(db, dept_id, payload.model_dump(exclude_unset=True))
+    update_data = payload.model_dump(exclude_unset=True)
+    if "branch" in update_data:
+        _enforce_dept_branch_scope(caller, update_data.get("branch"))
+    dept = await service.update_department(db, dept_id, update_data)
     return send_success("department updated successfully", service.serialize_department(dept))
 
 

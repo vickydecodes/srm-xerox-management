@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,10 +20,14 @@ router = APIRouter(prefix="/api/v1/settings", tags=["Settings"])
 @router.get("")
 async def get_settings(
     shop: str | None = Query(None),
-    _user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    setting = await service.get_settings(db, shop_id=shop)
+    if user.get("role") == Role.SUPER_ADMIN.value:
+        target_shop = shop or None
+    else:
+        target_shop = str(user.get("shop") or "") or None
+    setting = await service.get_settings(db, shop_id=target_shop)
     return send_success("Settings retrieved successfully", service.serialize_setting(setting))
 
 
@@ -31,12 +35,20 @@ async def get_settings(
 async def update_settings(
     payload: schemas.SettingUpdate,
     shop: str | None = Query(None),
-    _user: dict = Depends(require_roles(Role.SUPER_ADMIN, Role.SHOP_ADMIN)),
+    user: dict = Depends(require_roles(Role.SUPER_ADMIN, Role.SHOP_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
-    setting = await service.update_settings(
-        db, payload.model_dump(exclude_unset=True), shop_id=shop
-    )
+    if user.get("role") == Role.SHOP_ADMIN.value:
+        user_shop = str(user.get("shop") or "")
+        if not user_shop:
+            raise HTTPException(status_code=403, detail="Shop admin must be assigned to a shop")
+        target_shop = user_shop
+    else:
+        target_shop = payload.shop or shop or None
+
+    data = payload.model_dump(exclude_unset=True)
+    data.pop("shop", None)
+    setting = await service.update_settings(db, data, shop_id=target_shop)
     return send_success("Settings updated successfully", service.serialize_setting(setting))
 
 
@@ -63,7 +75,7 @@ def _sample_preview_doc() -> dict:
 @router.post("/preview-pdf")
 async def preview_pdf(
     payload: schemas.SettingUpdate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.SUPER_ADMIN, Role.SHOP_ADMIN, Role.STAFF)),
 ):
     pdf_bytes = await run_in_threadpool(
         generate_document_pdf_bytes, _sample_preview_doc(), payload.model_dump(exclude_unset=True)
@@ -78,7 +90,7 @@ async def preview_pdf(
 @router.post("/preview-docx")
 async def preview_docx(
     payload: schemas.SettingUpdate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.SUPER_ADMIN, Role.SHOP_ADMIN, Role.STAFF)),
 ):
     docx_bytes = await run_in_threadpool(
         generate_document_docx_bytes, _sample_preview_doc(), payload.model_dump(exclude_unset=True)

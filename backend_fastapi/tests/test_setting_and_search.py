@@ -3,9 +3,8 @@ import uuid
 import httpx
 
 from app.config.database import engine
-from app.core.dependencies.auth import create_access_token
 from app.main import app
-from tests.helpers import get_active_user_id
+from tests.helpers import temp_user_token
 
 
 def _run(coro):
@@ -20,19 +19,18 @@ def _run(coro):
 
 def test_settings_get_and_search_service_stock():
     async def _test():
-        uid = await get_active_user_id()
-        token = create_access_token(
-            {"id": uid, "role": "super_admin", "active": True}
-        )
-        headers = {"Authorization": f"Bearer {token}"}
         unique_tag = uuid.uuid4().hex[:6]
         prod_id = None
         ip_id = None
         svc_id = None
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with (
+            temp_user_token("staff") as staff_token,
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            headers = {"Authorization": f"Bearer {staff_token}"}
             try:
                 # Settings GET
                 sres = await client.get("/api/v1/settings", headers=headers)

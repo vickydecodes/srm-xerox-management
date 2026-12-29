@@ -74,11 +74,6 @@ class CreateOrderSchema(BaseModel):
     self_supports: list[SelfSupportSchema] = Field(default_factory=list)
     items: list[OrderItemSchema] = Field(default_factory=list)
     proofs: list[ProofSchema] = Field(default_factory=list)
-    branchAdminApproval: ApprovalInput | None = None
-    superAdminApproval: ApprovalInput | None = None
-    status: Literal[
-        "draft", "pending", "in_progress", "ready_for_pickup", "delivered", "rejected"
-    ] | None = None
 
     @field_validator("eventDate", "approvedDate", mode="before")
     @classmethod
@@ -117,11 +112,6 @@ class UpdateOrderSchema(BaseModel):
     self_supports: list[SelfSupportSchema] | None = None
     items: list[OrderItemSchema] | None = None
     proofs: list[ProofSchema] | None = None
-    branchAdminApproval: ApprovalInput | None = None
-    superAdminApproval: ApprovalInput | None = None
-    status: Literal[
-        "draft", "pending", "in_progress", "ready_for_pickup", "delivered", "rejected"
-    ] | None = None
 
     @field_validator("eventDate", "approvedDate", mode="before")
     @classmethod

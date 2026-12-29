@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.product import schemas, service
@@ -12,7 +14,7 @@ router = APIRouter(prefix="/api/v1/products", tags=["Products"])
 @router.post("")
 async def create_product(
     payload: schemas.ProductCreate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.create_product(db, payload.model_dump())
@@ -54,7 +56,7 @@ async def get_product_by_id(
 async def update_product(
     product_id: str,
     payload: schemas.ProductUpdate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.update_product(db, product_id, payload.model_dump(exclude_unset=True))
@@ -66,7 +68,7 @@ async def update_product(
 @router.delete("/{product_id}")
 async def delete_product(
     product_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.remove_product(db, product_id)
@@ -79,7 +81,7 @@ async def delete_product(
 async def set_product_active_status(
     product_id: str,
     payload: schemas.ProductActiveStatus,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.set_product_active_status(db, product_id, payload.active)
@@ -91,7 +93,7 @@ async def set_product_active_status(
 @router.put("/{product_id}/retrieve")
 async def retrieve_product(
     product_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.retrieve_product(db, product_id)
@@ -103,7 +105,7 @@ async def retrieve_product(
 @router.delete("/{product_id}/erase")
 async def erase_product(
     product_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     p = await service.erase_product(db, product_id)

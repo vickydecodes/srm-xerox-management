@@ -14,8 +14,8 @@ def serialize_setting(s: Setting) -> dict[str, Any]:
         "srmCollegeEmail": s.srmCollegeEmail,
         "pdfTitle": s.pdfTitle,
         "pdfPaperSize": s.pdfPaperSize,
-        "pdfMargin": float(s.pdfMargin or 30),
-        "pdfLogoSize": float(s.pdfLogoSize or 45),
+        "pdfMargin": float(s.pdfMargin) if s.pdfMargin is not None else 30.0,
+        "pdfLogoSize": float(s.pdfLogoSize) if s.pdfLogoSize is not None else 45.0,
         "pdfCustomWidth": float(s.pdfCustomWidth) if s.pdfCustomWidth is not None else 80.0,
         "pdfCustomHeight": float(s.pdfCustomHeight) if s.pdfCustomHeight is not None else 200.0,
         "createdAt": s.createdAt.isoformat() if s.createdAt else None,
@@ -48,7 +48,7 @@ async def get_settings(db: AsyncSession, shop_id: str | None = None) -> Setting:
 async def update_settings(
     db: AsyncSession, data: dict[str, Any], shop_id: str | None = None
 ) -> Setting:
-    target_shop = shop_id or data.get("shop") or None
+    target_shop = shop_id or None
     if target_shop:
         row = (
             await db.execute(select(Setting).where(Setting.shop == target_shop))

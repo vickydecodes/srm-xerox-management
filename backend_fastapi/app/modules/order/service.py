@@ -124,10 +124,17 @@ async def create_order(
     if not user_obj:
         raise HTTPException(status_code=404, detail="User not found")
 
-    branch = data.get("branch") or user_obj.branch
-    department = data.get("department") or user_obj.department
+    if user_obj.role == "super_admin":
+        branch = data.get("branch") or user_obj.branch
+        department = data.get("department") or user_obj.department
+    elif user_obj.role == "department_admin":
+        branch = user_obj.branch
+        department = user_obj.department
+    else:
+        branch = user_obj.branch or data.get("branch")
+        department = user_obj.department or data.get("department")
 
-    if not branch or not department:
+    if user_obj.role == "super_admin" and (not branch or not department):
         dept_res = await db.execute(
             select(Department).where(Department.active == True, Department.deleted == False).limit(1)
         )
@@ -152,9 +159,9 @@ async def create_order(
         "self_supports": data.get("self_supports") or [],
         "items": data.get("items") or [],
         "proofs": data.get("proofs") or [],
-        "status": data.get("status") or "draft",
-        "branchAdminApproval": data.get("branchAdminApproval") or {"status": "pending"},
-        "superAdminApproval": data.get("superAdminApproval") or {"status": "pending"},
+        "status": "draft",
+        "branchAdminApproval": {"status": "pending"},
+        "superAdminApproval": {"status": "pending"},
         "branch": branch,
         "department": department,
         "createdBy": created_by,
@@ -262,7 +269,16 @@ async def update_order(
     if not order:
         return None
 
-    data.pop("status", None)
+    for protected_key in (
+        "status",
+        "branchAdminApproval",
+        "superAdminApproval",
+        "approvalHistory",
+        "createdBy",
+        "branch",
+        "department",
+    ):
+        data.pop(protected_key, None)
     for key, value in data.items():
         if key in ("eventDate", "approvedDate"):
             value = _to_naive_utc(value)

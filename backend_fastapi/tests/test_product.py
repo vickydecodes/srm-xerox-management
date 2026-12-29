@@ -5,7 +5,7 @@ import httpx
 from app.config.database import engine
 from app.core.dependencies.auth import create_access_token
 from app.main import app
-from tests.helpers import get_active_user_id
+from tests.helpers import get_active_user_id, temp_user_token
 
 
 def _run(coro):
@@ -21,17 +21,28 @@ def _run(coro):
 def test_product_full_crud_lifecycle():
     async def _test():
         uid = await get_active_user_id()
-        token = create_access_token(
-            {"id": uid, "role": "super_admin", "active": True}
-        )
-        headers = {"Authorization": f"Bearer {token}"}
+        sa_headers = {
+            "Authorization": f"Bearer {create_access_token({'id': uid, 'role': 'super_admin', 'active': True})}"
+        }
         unique_name = f"FastAPI Test Product {uuid.uuid4().hex[:6]}"
         prod_id = None
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with (
+            temp_user_token("staff") as staff_token,
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            headers = {"Authorization": f"Bearer {staff_token}"}
             try:
+                # Super admin cannot create products (staff only)
+                forbid = await client.post(
+                    "/api/v1/products",
+                    json={"name": unique_name, "description": "Test desc"},
+                    headers=sa_headers,
+                )
+                assert forbid.status_code == 403
+
                 res = await client.post(
                     "/api/v1/products",
                     json={"name": unique_name, "description": "Test desc"},

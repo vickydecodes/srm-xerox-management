@@ -450,6 +450,19 @@ async def get_all_bills(
         if payment_method:
             stmt = stmt.where(Bill.paymentMethod == payment_method)
             count_stmt = count_stmt.where(Bill.paymentMethod == payment_method)
+    elif role == "staff":
+        staff_id = str(user.get("id") or "__NONE__")
+        stmt = stmt.where(Bill.createdBy == staff_id)
+        count_stmt = count_stmt.where(Bill.createdBy == staff_id)
+        if user.get("branch"):
+            stmt = stmt.where(Bill.branch == str(user["branch"]))
+            count_stmt = count_stmt.where(Bill.branch == str(user["branch"]))
+        if department:
+            stmt = stmt.where(Bill.department == department)
+            count_stmt = count_stmt.where(Bill.department == department)
+        if payment_method:
+            stmt = stmt.where(Bill.paymentMethod == payment_method)
+            count_stmt = count_stmt.where(Bill.paymentMethod == payment_method)
     else:
         if department:
             stmt = stmt.where(Bill.department == department)

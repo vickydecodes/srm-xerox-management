@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
@@ -6,6 +7,7 @@ from app.core.constants.roles import Role
 from app.core.dependencies.access import get_scope_filter, require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_created, send_paginated, send_success
+from app.modules.department.models import Department
 from app.modules.user import schemas, service
 
 router = APIRouter(prefix="/api/v1/users", tags=["Users"])
@@ -47,6 +49,22 @@ def _enforce_user_target_scope(
         )
 
 
+async def _enforce_department_in_caller_branch(
+    db: AsyncSession,
+    caller: dict,
+    department_id: str | None,
+) -> None:
+    if caller.get("role") == Role.SUPER_ADMIN.value or not department_id:
+        return
+    caller_branch = str(caller.get("branch") or "")
+    dept = (await db.execute(select(Department).where(Department.id == department_id))).scalar_one_or_none()
+    if not dept or str(dept.branch or "") != caller_branch:
+        raise HTTPException(
+            status_code=403,
+            detail="Selected department does not belong to your branch",
+        )
+
+
 @router.post("")
 async def create_user(
     payload: schemas.UserCreate,
@@ -55,6 +73,7 @@ async def create_user(
 ):
     target_branch = payload.branch or caller.get("branch")
     _enforce_user_target_scope(caller, payload.role, target_branch)
+    await _enforce_department_in_caller_branch(db, caller, payload.department)
     data = payload.model_dump()
     if caller.get("role") != Role.SUPER_ADMIN.value and not data.get("branch"):
         data["branch"] = caller.get("branch")
@@ -120,13 +139,14 @@ async def update_user(
     if not existing:
         raise HTTPException(status_code=404, detail="user not found")
     _enforce_user_target_scope(caller, existing.role, existing.branch)
-    if payload.role is not None or payload.branch is not None:
-        _enforce_user_target_scope(
-            caller,
-            payload.role or existing.role,
-            payload.branch or existing.branch,
-        )
-    updated = await service.update_user(db, user_id, payload.model_dump(exclude_unset=True))
+    update_data = payload.model_dump(exclude_unset=True)
+    if "role" in update_data or "branch" in update_data:
+        next_role = update_data["role"] if "role" in update_data else existing.role
+        next_branch = update_data["branch"] if "branch" in update_data else existing.branch
+        _enforce_user_target_scope(caller, next_role, next_branch)
+    if "department" in update_data and update_data.get("department"):
+        await _enforce_department_in_caller_branch(db, caller, update_data["department"])
+    updated = await service.update_user(db, user_id, update_data)
     return send_success("user updated successfully", updated)
 
 

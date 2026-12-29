@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.service import schemas, service
@@ -12,7 +14,7 @@ router = APIRouter(prefix="/api/v1/services", tags=["Services"])
 @router.post("")
 async def create_service(
     payload: schemas.ServiceCreate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.create_service(db, payload.model_dump())
@@ -57,7 +59,7 @@ async def get_service_by_id(
 async def update_service(
     service_id: str,
     payload: schemas.ServiceUpdate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.update_service(db, service_id, payload.model_dump(exclude_unset=True))
@@ -69,7 +71,7 @@ async def update_service(
 @router.delete("/{service_id}")
 async def delete_service(
     service_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.remove_service(db, service_id)
@@ -82,7 +84,7 @@ async def delete_service(
 async def set_service_active_status(
     service_id: str,
     payload: schemas.ServiceActiveStatus,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.set_service_active_status(db, service_id, payload.active)
@@ -94,7 +96,7 @@ async def set_service_active_status(
 @router.put("/{service_id}/retrieve")
 async def retrieve_service(
     service_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.retrieve_service(db, service_id)
@@ -106,7 +108,7 @@ async def retrieve_service(
 @router.delete("/{service_id}/erase")
 async def erase_service(
     service_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     s = await service.erase_service(db, service_id)

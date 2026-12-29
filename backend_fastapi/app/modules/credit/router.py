@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.credit import service
@@ -14,7 +16,7 @@ router = APIRouter(prefix="/api/v1/credits", tags=["Credits"])
 @router.post("")
 async def create_credit_payment(
     payload: CreateCreditPaymentSchema,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     cp = await service.create_credit_payment(db, payload.model_dump(), current_user["id"])
@@ -65,7 +67,7 @@ async def get_credit_payment_by_id(
 async def update_credit_payment(
     cp_id: str,
     payload: UpdateCreditPaymentSchema,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     cp = await service.update_credit_payment(db, cp_id, payload.model_dump(exclude_unset=True))

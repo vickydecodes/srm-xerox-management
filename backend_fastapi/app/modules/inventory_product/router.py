@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.database import get_db
+from app.core.constants.roles import Role
+from app.core.dependencies.access import require_roles
 from app.core.dependencies.auth import get_current_user
 from app.core.utils.response import send_created, send_paginated, send_success
 from app.modules.inventory_product import schemas, service
@@ -12,7 +14,7 @@ router = APIRouter(prefix="/api/v1/inventory-products", tags=["Inventory Product
 @router.post("")
 async def create_inventory_product(
     payload: schemas.InventoryProductCreate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     created = await service.create_inventory_product(db, payload.model_dump())
@@ -59,7 +61,7 @@ async def get_inventory_product_by_id(
 async def update_inventory_product(
     ip_id: str,
     payload: schemas.InventoryProductUpdate,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     updated = await service.update_inventory_product(db, ip_id, payload.model_dump(exclude_unset=True))
@@ -71,7 +73,7 @@ async def update_inventory_product(
 @router.delete("/{ip_id}")
 async def delete_inventory_product(
     ip_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     removed = await service.remove_inventory_product(db, ip_id)
@@ -84,7 +86,7 @@ async def delete_inventory_product(
 async def set_inventory_product_active_status(
     ip_id: str,
     payload: schemas.InventoryProductActiveStatus,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     updated = await service.set_inventory_product_active_status(db, ip_id, payload.active)
@@ -96,7 +98,7 @@ async def set_inventory_product_active_status(
 @router.put("/{ip_id}/retrieve")
 async def retrieve_inventory_product(
     ip_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     retrieved = await service.retrieve_inventory_product(db, ip_id)
@@ -108,7 +110,7 @@ async def retrieve_inventory_product(
 @router.delete("/{ip_id}/erase")
 async def erase_inventory_product(
     ip_id: str,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(require_roles(Role.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
     erased = await service.erase_inventory_product(db, ip_id)

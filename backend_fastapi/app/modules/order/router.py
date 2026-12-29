@@ -122,9 +122,21 @@ def _ensure_order_access(user: dict[str, Any], order: dict[str, Any], model_cls:
         if str(user.get("branch") or "") != _extract_ref_id(order.get("branch")):
             raise HTTPException(status_code=403, detail="Access denied to this branch's order")
     elif role == Role.SHOP_ADMIN.value:
+        user_shop = str(user.get("shop") or "")
         order_shop = _extract_ref_id(order.get("shop"))
-        if order_shop and order_shop != str(user.get("shop") or ""):
+        if not user_shop or (order_shop and order_shop != user_shop):
             raise HTTPException(status_code=403, detail="Access denied to this shop's order")
+    elif role == Role.STAFF.value:
+        raise HTTPException(status_code=403, detail="Staff cannot access orders")
+
+
+_ORDER_ALLOWED_ROLES = (
+    Role.SUPER_ADMIN,
+    Role.BRANCH_ADMIN,
+    Role.MANAGER,
+    Role.DEPARTMENT_ADMIN,
+    Role.SHOP_ADMIN,
+)
 
 
 def build_order_router(
@@ -132,7 +144,11 @@ def build_order_router(
     prefix: str,
     tag: str,
 ) -> APIRouter:
-    router = APIRouter(prefix=prefix, tags=[tag])
+    router = APIRouter(
+        prefix=prefix,
+        tags=[tag],
+        dependencies=[Depends(require_roles(*_ORDER_ALLOWED_ROLES))],
+    )
 
     @router.post("")
     async def create_order(
@@ -162,10 +178,12 @@ def build_order_router(
         db: AsyncSession = Depends(get_db),
     ):
         role = current_user["role"]
-        effective_shop = None
+        effective_shop = shop if role == Role.SUPER_ADMIN.value else None
         effective_dept = department
         effective_branch = branch
         effective_order_type = orderType
+        effective_created_by = createdBy
+        effective_deleted = deleted if role == Role.SUPER_ADMIN.value else False
 
         if role == "shop_admin":
             effective_shop = current_user.get("shop") or "__none__"
@@ -183,7 +201,11 @@ def build_order_router(
                 effective_order_type = "WORK_ORDER"
         if role == "department_admin":
             effective_dept = current_user.get("department") or "__none__"
-            effective_branch = current_user.get("branch") or effective_branch
+            effective_branch = current_user.get("branch") or "__none__"
+        if role == "staff":
+            effective_created_by = str(current_user.get("id") or "__none__")
+            if current_user.get("branch"):
+                effective_branch = str(current_user["branch"])
 
         result = await service.get_all_orders(
             db,
@@ -197,9 +219,9 @@ def build_order_router(
             department=effective_dept,
             branch=effective_branch,
             shop=effective_shop,
-            created_by=createdBy,
+            created_by=effective_created_by,
             status=status,
-            deleted=deleted,
+            deleted=effective_deleted,
         )
         return send_paginated(
             "order",
@@ -411,9 +433,11 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.mark_order_in_progress(db, order_id, model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.mark_order_in_progress(db, order_id, model_cls=model_cls)
         return send_success("Order updated successfully", order)
 
     @router.patch("/{order_id}/ready-for-pickup")
@@ -422,9 +446,11 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.mark_order_ready_for_pickup(db, order_id, model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.mark_order_ready_for_pickup(db, order_id, model_cls=model_cls)
         return send_success("Order updated successfully", order)
 
     @router.patch("/{order_id}/delivered")
@@ -433,9 +459,11 @@ def build_order_router(
         current_user: dict[str, Any] = Depends(require_roles(Role.SHOP_ADMIN)),
         db: AsyncSession = Depends(get_db),
     ):
-        order = await service.mark_order_delivered(db, order_id, model_cls=model_cls)
-        if not order:
+        existing = await service.get_order_by_id(db, order_id, model_cls=model_cls)
+        if not existing:
             raise HTTPException(status_code=404, detail="Order not found")
+        _ensure_order_access(current_user, existing, model_cls)
+        order = await service.mark_order_delivered(db, order_id, model_cls=model_cls)
         return send_success("Order updated successfully", order)
 
     @router.post("/{order_id}/proofs")

@@ -79,13 +79,13 @@ async def get_all_services(
     active: bool | None = None,
     deleted: bool | None = None,
 ) -> tuple[list[Service], int]:
-    is_super = role == Role.SUPER_ADMIN.value
+    is_privileged = role in (Role.SUPER_ADMIN.value, Role.STAFF.value)
     filters: dict[str, Any] = {}
     if unit:
         filters["unit"] = unit
     if is_work_order is not None:
         filters["isWorkOrder"] = is_work_order
-    if not is_super:
+    if not is_privileged:
         filters["active"] = True
         filters["deleted"] = False
     else:
@@ -105,7 +105,7 @@ async def get_all_services(
         sort_by=sort_by,
         order=order,
         default_sort="name",
-        include_deleted=is_super and (deleted is not False),
+        include_deleted=is_privileged and (deleted is not False),
     )
 
 
