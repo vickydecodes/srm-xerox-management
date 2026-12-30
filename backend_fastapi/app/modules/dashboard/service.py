@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.utils.lookups import fetch_branch_map, fetch_dept_map, fetch_user_map
 from app.modules.bill.models import Bill, BillItem
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
@@ -290,29 +291,9 @@ async def _load_recent_bills(
             }
         )
 
-    branches: dict[str, dict[str, Any]] = {}
-    if branch_ids:
-        res = await db.execute(
-            select(Branch.id, Branch.name, Branch.code).where(Branch.id.in_(branch_ids))
-        )
-        branches = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
-
-    depts: dict[str, dict[str, Any]] = {}
-    if dept_ids:
-        res = await db.execute(
-            select(Department.id, Department.name, Department.code).where(Department.id.in_(dept_ids))
-        )
-        depts = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
-
-    users: dict[str, dict[str, Any]] = {}
-    if user_ids:
-        res = await db.execute(
-            select(User.id, User.name, User.email, User.role).where(User.id.in_(user_ids))
-        )
-        users = {
-            r.id: {"_id": r.id, "id": r.id, "name": r.name, "email": r.email, "role": r.role}
-            for r in res.all()
-        }
+    branches = await fetch_branch_map(db, branch_ids)
+    depts = await fetch_dept_map(db, dept_ids)
+    users = await fetch_user_map(db, user_ids, include_shop=False)
 
     return [
         {

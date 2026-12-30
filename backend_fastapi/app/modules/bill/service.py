@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.utils.counter import next_counter_code
+from app.core.utils.lookups import fetch_branch_map, fetch_dept_map, fetch_shop_map, fetch_user_map
 from app.core.utils.pagination import _escape_like
 from app.modules.bill.models import Bill, BillItem
 from app.modules.branch.models import Branch
@@ -184,32 +185,10 @@ async def enhance_bills(db: AsyncSession, bills: list[Bill]) -> list[dict[str, A
     for bi in items_res.scalars():
         items_by_bill.setdefault(bi.bill, []).append(_serialize_bill_item(bi))
 
-    branches = {}
-    if branch_ids:
-        res = await db.execute(select(Branch.id, Branch.name, Branch.code).where(Branch.id.in_(branch_ids)))
-        branches = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
-
-    depts = {}
-    if dept_ids:
-        res = await db.execute(
-            select(Department.id, Department.name, Department.code).where(Department.id.in_(dept_ids))
-        )
-        depts = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
-
-    shops = {}
-    if shop_ids:
-        res = await db.execute(select(Shop.id, Shop.name, Shop.code).where(Shop.id.in_(shop_ids)))
-        shops = {r.id: {"_id": r.id, "id": r.id, "name": r.name, "code": r.code} for r in res.all()}
-
-    users = {}
-    if user_ids:
-        res = await db.execute(
-            select(User.id, User.name, User.email, User.role, User.shop).where(User.id.in_(user_ids))
-        )
-        users = {
-            r.id: {"_id": r.id, "id": r.id, "name": r.name, "email": r.email, "role": r.role, "shop": r.shop}
-            for r in res.all()
-        }
+    branches = await fetch_branch_map(db, branch_ids)
+    depts = await fetch_dept_map(db, dept_ids)
+    shops = await fetch_shop_map(db, shop_ids)
+    users = await fetch_user_map(db, user_ids, include_shop=True)
 
     result = []
     for b in bills:

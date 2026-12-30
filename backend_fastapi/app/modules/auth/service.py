@@ -4,9 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.branch.models import Branch
-from app.modules.department.models import Department
-from app.modules.shop.models import Shop
+from app.core.utils.lookups import fetch_branch_map, fetch_dept_map, fetch_shop_map
 from app.modules.user.models import User
 
 
@@ -33,17 +31,17 @@ def serialize_user(user: User) -> dict:
 async def serialize_user_populated(db: AsyncSession, user: User) -> dict:
     data = serialize_user(user)
     if user.branch:
-        b = (await db.execute(select(Branch).where(Branch.id == user.branch))).scalar_one_or_none()
+        b = (await fetch_branch_map(db, [user.branch])).get(user.branch)
         if b:
-            data["branch"] = {"_id": b.id, "id": b.id, "name": b.name, "code": b.code}
+            data["branch"] = b
     if user.department:
-        d = (await db.execute(select(Department).where(Department.id == user.department))).scalar_one_or_none()
+        d = (await fetch_dept_map(db, [user.department])).get(user.department)
         if d:
-            data["department"] = {"_id": d.id, "id": d.id, "name": d.name, "code": d.code}
+            data["department"] = d
     if user.shop:
-        s = (await db.execute(select(Shop).where(Shop.id == user.shop))).scalar_one_or_none()
+        s = (await fetch_shop_map(db, [user.shop])).get(user.shop)
         if s:
-            data["shop"] = {"_id": s.id, "id": s.id, "name": s.name, "code": s.code}
+            data["shop"] = s
     return data
 
 

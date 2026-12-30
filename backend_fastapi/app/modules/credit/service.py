@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.utils.pagination import _escape_like
+from app.core.utils.lookups import fetch_dept_map, fetch_user_map
 from app.modules.credit.models import CreditPayment
 from app.modules.department.models import Department
 from app.modules.user.models import User
@@ -32,18 +33,8 @@ async def enhance_credits(db: AsyncSession, items: list[CreditPayment]) -> list[
     dept_ids = {c.department for c in items if c.department}
     user_ids = {c.paidBy for c in items if c.paidBy}
 
-    depts = {}
-    if dept_ids:
-        res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
-        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
-
-    users = {}
-    if user_ids:
-        res = await db.execute(select(User).where(User.id.in_(user_ids)))
-        users = {
-            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
-            for u in res.scalars()
-        }
+    depts = await fetch_dept_map(db, dept_ids)
+    users = await fetch_user_map(db, user_ids, include_shop=False)
 
     result = []
     for c in items:

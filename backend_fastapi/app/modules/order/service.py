@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import false, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.utils.lookups import fetch_branch_map, fetch_dept_map, fetch_shop_map, fetch_user_map
 from app.core.utils.pagination import paginate_query
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
@@ -116,28 +117,10 @@ async def enhance_orders(db: AsyncSession, orders: list[Any]) -> list[dict[str, 
     shop_ids = {o.shop for o in orders if o.shop}
     user_ids = {o.createdBy for o in orders if o.createdBy}
 
-    branches = {}
-    if branch_ids:
-        res = await db.execute(select(Branch).where(Branch.id.in_(branch_ids)))
-        branches = {b.id: {"_id": b.id, "id": b.id, "name": b.name, "code": b.code} for b in res.scalars()}
-
-    depts = {}
-    if dept_ids:
-        res = await db.execute(select(Department).where(Department.id.in_(dept_ids)))
-        depts = {d.id: {"_id": d.id, "id": d.id, "name": d.name, "code": d.code} for d in res.scalars()}
-
-    shops = {}
-    if shop_ids:
-        res = await db.execute(select(Shop).where(Shop.id.in_(shop_ids)))
-        shops = {s.id: {"_id": s.id, "id": s.id, "name": s.name, "code": s.code} for s in res.scalars()}
-
-    users = {}
-    if user_ids:
-        res = await db.execute(select(User).where(User.id.in_(user_ids)))
-        users = {
-            u.id: {"_id": u.id, "id": u.id, "name": u.name, "email": u.email, "role": u.role}
-            for u in res.scalars()
-        }
+    branches = await fetch_branch_map(db, branch_ids)
+    depts = await fetch_dept_map(db, dept_ids)
+    shops = await fetch_shop_map(db, shop_ids)
+    users = await fetch_user_map(db, user_ids, include_shop=False)
 
     result = []
     for o in orders:

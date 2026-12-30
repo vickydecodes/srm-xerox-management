@@ -12,17 +12,20 @@ from app.modules.auth.service import hash_password_async
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
 from app.modules.shop.models import Shop
+from app.core.utils.lookups import fetch_branch_map, fetch_dept_map, fetch_shop_map
 from app.modules.user.models import User
 
 
 def serialize_user_doc(
     user: User,
-    branch_obj: Branch | None = None,
-    dept_obj: Department | None = None,
-    shop_obj: Shop | None = None,
+    branch_obj: Branch | dict[str, Any] | None = None,
+    dept_obj: Department | dict[str, Any] | None = None,
+    shop_obj: Shop | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     branch_val: Any = user.branch
-    if branch_obj is not None:
+    if isinstance(branch_obj, dict):
+        branch_val = branch_obj
+    elif branch_obj is not None:
         branch_val = {
             "_id": branch_obj.id,
             "id": branch_obj.id,
@@ -30,7 +33,9 @@ def serialize_user_doc(
             "code": branch_obj.code,
         }
     dept_val: Any = user.department
-    if dept_obj is not None:
+    if isinstance(dept_obj, dict):
+        dept_val = dept_obj
+    elif dept_obj is not None:
         dept_val = {
             "_id": dept_obj.id,
             "id": dept_obj.id,
@@ -38,7 +43,9 @@ def serialize_user_doc(
             "code": dept_obj.code,
         }
     shop_val: Any = user.shop
-    if shop_obj is not None:
+    if isinstance(shop_obj, dict):
+        shop_val = shop_obj
+    elif shop_obj is not None:
         shop_val = {
             "_id": shop_obj.id,
             "id": shop_obj.id,
@@ -70,20 +77,9 @@ async def enhance_users(db: AsyncSession, users: list[User]) -> list[dict[str, A
     dept_ids = {u.department for u in users if u.department}
     shop_ids = {u.shop for u in users if u.shop}
 
-    branch_map: dict[str, Branch] = {}
-    if branch_ids:
-        rows = (await db.execute(select(Branch).where(Branch.id.in_(list(branch_ids))))).scalars().all()
-        branch_map = {b.id: b for b in rows}
-
-    dept_map: dict[str, Department] = {}
-    if dept_ids:
-        rows = (await db.execute(select(Department).where(Department.id.in_(list(dept_ids))))).scalars().all()
-        dept_map = {d.id: d for d in rows}
-
-    shop_map: dict[str, Shop] = {}
-    if shop_ids:
-        rows = (await db.execute(select(Shop).where(Shop.id.in_(list(shop_ids))))).scalars().all()
-        shop_map = {s.id: s for s in rows}
+    branch_map = await fetch_branch_map(db, branch_ids)
+    dept_map = await fetch_dept_map(db, dept_ids)
+    shop_map = await fetch_shop_map(db, shop_ids)
 
     return [
         serialize_user_doc(

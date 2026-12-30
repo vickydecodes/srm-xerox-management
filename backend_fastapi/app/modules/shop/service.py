@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
 from app.core.utils.counter import next_counter_code
+from app.core.utils.lookups import fetch_user_map
 from app.core.utils.pagination import paginate_query
 from app.modules.shop.models import Shop
 from app.modules.user.models import User
@@ -13,7 +14,9 @@ from app.modules.user.models import User
 
 def serialize_shop(shop: Shop, creator_obj: User | None = None) -> dict[str, Any]:
     created_by_val: Any = shop.createdBy
-    if creator_obj is not None:
+    if isinstance(creator_obj, dict):
+        created_by_val = creator_obj
+    elif creator_obj is not None:
         created_by_val = {
             "_id": creator_obj.id,
             "id": creator_obj.id,
@@ -39,10 +42,7 @@ def serialize_shop(shop: Shop, creator_obj: User | None = None) -> dict[str, Any
 
 async def _attach_creators(db: AsyncSession, shops: list[Shop]) -> list[dict[str, Any]]:
     user_ids = {s.createdBy for s in shops if s.createdBy}
-    user_map: dict[str, User] = {}
-    if user_ids:
-        rows = (await db.execute(select(User).where(User.id.in_(list(user_ids))))).scalars().all()
-        user_map = {u.id: u for u in rows}
+    user_map = await fetch_user_map(db, user_ids, include_shop=False)
     return [serialize_shop(s, user_map.get(s.createdBy) if s.createdBy else None) for s in shops]
 
 

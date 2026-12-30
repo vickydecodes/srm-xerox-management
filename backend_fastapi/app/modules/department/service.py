@@ -7,14 +7,17 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.lookups import fetch_branch_map
 from app.core.utils.pagination import paginate_query
 from app.modules.branch.models import Branch
 from app.modules.department.models import Department
 
 
-def serialize_department(dept: Department, branch_obj: Branch | None = None) -> dict[str, Any]:
+def serialize_department(dept: Department, branch_obj: Branch | dict[str, Any] | None = None) -> dict[str, Any]:
     branch_val: Any = dept.branch
-    if branch_obj is not None:
+    if isinstance(branch_obj, dict):
+        branch_val = branch_obj
+    elif branch_obj is not None:
         branch_val = {
             "_id": branch_obj.id,
             "id": branch_obj.id,
@@ -39,10 +42,7 @@ def serialize_department(dept: Department, branch_obj: Branch | None = None) -> 
 
 async def _attach_branches(db: AsyncSession, depts: list[Department]) -> list[dict[str, Any]]:
     branch_ids = {d.branch for d in depts if d.branch}
-    branch_map: dict[str, Branch] = {}
-    if branch_ids:
-        rows = (await db.execute(select(Branch).where(Branch.id.in_(list(branch_ids))))).scalars().all()
-        branch_map = {b.id: b for b in rows}
+    branch_map = await fetch_branch_map(db, branch_ids)
     return [serialize_department(d, branch_map.get(d.branch) if d.branch else None) for d in depts]
 
 
