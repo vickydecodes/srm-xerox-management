@@ -16,3 +16,9 @@ frontend/test-results
 
 gitstats.py
 internal/
+
+backend_fastapi/venv/
+backend_fastapi/.env
+backend_fastapi/uploads/
+__pycache__/
+*.pyc
