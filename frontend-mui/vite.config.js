@@ -12,6 +12,21 @@ export default defineConfig({
   optimizeDeps: {
     include: ['docx-preview'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('@mui/x-charts')) return 'mui-charts';
+          if (id.includes('@mui/x-date-pickers')) return 'mui-pickers';
+          if (id.includes('@mui/') || id.includes('@emotion/')) return 'mui-core';
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
+            return 'react-vendor';
+          }
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       // eslint-disable-next-line 

@@ -22,3 +22,6 @@ backend_fastapi/.env
 backend_fastapi/uploads/
 __pycache__/
 *.pyc
+
+backend/
+frontend/
