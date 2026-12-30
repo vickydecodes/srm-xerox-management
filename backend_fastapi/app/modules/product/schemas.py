@@ -1,3 +1,4 @@
+import json
 from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
@@ -8,6 +9,23 @@ class ProductCreate(BaseModel):
     code: str | None = None
     attributes: dict[str, Any] = Field(default_factory=dict)
     variants: list[dict[str, Any]] = Field(default_factory=list)
+
+    @field_validator("variants", mode="before")
+    @classmethod
+    def normalize_variants(cls, v: Any) -> list[dict[str, Any]]:
+        if v is None or v == "":
+            return []
+        if isinstance(v, dict):
+            return [v] if v else []
+        if isinstance(v, str):
+            try:
+                parsed = json.loads(v)
+                if isinstance(parsed, dict):
+                    return [parsed] if parsed else []
+                return parsed if isinstance(parsed, list) else []
+            except Exception:
+                return []
+        return v
 
     @field_validator("name", "description", "code")
     @classmethod
@@ -20,6 +38,25 @@ class ProductUpdate(BaseModel):
     description: str | None = None
     attributes: dict[str, Any] | None = None
     variants: list[dict[str, Any]] | None = None
+
+    @field_validator("variants", mode="before")
+    @classmethod
+    def normalize_variants(cls, v: Any) -> list[dict[str, Any]] | None:
+        if v is None:
+            return None
+        if v == "":
+            return []
+        if isinstance(v, dict):
+            return [v] if v else []
+        if isinstance(v, str):
+            try:
+                parsed = json.loads(v)
+                if isinstance(parsed, dict):
+                    return [parsed] if parsed else []
+                return parsed if isinstance(parsed, list) else []
+            except Exception:
+                return []
+        return v
 
     @field_validator("name", "description")
     @classmethod

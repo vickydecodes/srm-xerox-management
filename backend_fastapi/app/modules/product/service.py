@@ -1,4 +1,5 @@
 import uuid
+from itertools import product as cartesian_product
 from datetime import datetime, timezone
 from typing import Any
 from sqlalchemy import select
@@ -27,14 +28,57 @@ def serialize_product(p: Product) -> dict[str, Any]:
     }
 
 
+def _expand_attributes_and_variants(
+    code: str,
+    attributes: dict[str, Any] | None,
+    variants: list[dict[str, Any]] | None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Match legacy product.model.ts: store attribute map in `attributes` and
+    expand Cartesian combinations into `variants` with `{sku, attributes}`."""
+    attr_map: dict[str, Any] = dict(attributes or {})
+    raw_variants = list(variants or [])
+
+    # If frontend sent `variants` as `[{color: ["black", "white"]}]` (without `sku`/`attributes` keys),
+    # treat it as the attribute map to expand.
+    if (
+        not attr_map
+        and len(raw_variants) == 1
+        and isinstance(raw_variants[0], dict)
+        and "sku" not in raw_variants[0]
+        and "attributes" not in raw_variants[0]
+        and any(isinstance(val, list) for val in raw_variants[0].values())
+    ):
+        attr_map = {k: v for k, v in raw_variants[0].items() if k and v}
+        raw_variants = []
+
+    if attr_map and not raw_variants:
+        keys = sorted(attr_map.keys())
+        value_lists = [
+            [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x).strip()]
+            for v in (attr_map[k] for k in keys)
+        ]
+        if all(value_lists):
+            expanded = []
+            for combo in cartesian_product(*value_lists):
+                combo_attrs = dict(zip(keys, combo))
+                sku = "-".join([code, *(val.upper() for val in combo)])
+                expanded.append({"sku": sku, "attributes": combo_attrs})
+            return attr_map, expanded
+
+    return attr_map, raw_variants
+
+
 async def create_product(db: AsyncSession, data: dict[str, Any]) -> Product:
     code = data.get("code") or await next_counter_code(db, "product", "P-", pad=3)
+    attrs, variants = _expand_attributes_and_variants(
+        code, data.get("attributes"), data.get("variants")
+    )
     product = Product(
         code=code,
         name=data["name"],
         description=data.get("description"),
-        attributes=data.get("attributes") or {},
-        variants=data.get("variants") or [],
+        attributes=attrs,
+        variants=variants,
     )
     db.add(product)
     await db.commit()

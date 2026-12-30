@@ -5,7 +5,10 @@ import { Hint } from '@/core/utils/tooltip.util';
 
 function ProductVariantsCell({ variants = {} }) {
   const [anchorEl, setAnchorEl] = useState(null);
-  const entries = Object.entries(variants);
+  const normalized = Array.isArray(variants)
+    ? Object.assign({}, ...variants.filter((v) => v && typeof v === 'object'))
+    : (variants || {});
+  const entries = Object.entries(normalized);
 
   if (entries.length === 0) {
     return <Chip size="small" label="No Variants" variant="outlined" />;
@@ -85,7 +88,11 @@ export const useProductColumns = (products) => {
     {
       accessorKey: 'variants',
       header: () => Hint('Variants', 'Available product variants'),
-      cell: ({ row }) => <ProductVariantsCell variants={row.original.attributes || {}} />,
+      cell: ({ row }) => {
+        const v = row.original.variants;
+        const hasVariants = Array.isArray(v) ? v.length > 0 : v && Object.keys(v).length > 0;
+        return <ProductVariantsCell variants={hasVariants ? v : (row.original.attributes || {})} />;
+      },
     },
     {
       accessorKey: 'active',
