@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.counter import next_counter_code
 from app.core.utils.pagination import paginate_query
 from app.modules.product.models import Product
 
@@ -27,7 +28,7 @@ def serialize_product(p: Product) -> dict[str, Any]:
 
 
 async def create_product(db: AsyncSession, data: dict[str, Any]) -> Product:
-    code = data.get("code") or f"PRD-{uuid.uuid4().hex[:6].upper()}"
+    code = data.get("code") or await next_counter_code(db, "product", "P-", pad=3)
     product = Product(
         code=code,
         name=data["name"],

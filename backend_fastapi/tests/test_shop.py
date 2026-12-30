@@ -42,7 +42,7 @@ def test_shop_full_crud_lifecycle():
                 created = res.json()["data"]
                 shop_id = created["_id"]
                 assert created["name"] == unique_name
-                assert created["code"].startswith("SHP-")
+                assert created["code"].startswith("SHOP-")
 
                 # 2. List with search
                 res = await client.get(

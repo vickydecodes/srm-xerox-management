@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.counter import next_counter_code
 from app.core.utils.pagination import paginate_query
 from app.modules.shop.models import Shop
 from app.modules.user.models import User
@@ -54,7 +55,7 @@ async def create_shop(
     email: str | None = None,
     code: str | None = None,
 ) -> Shop:
-    final_code = code or f"SHP-{uuid.uuid4().hex[:6].upper()}"
+    final_code = code or await next_counter_code(db, "shop", "SHOP-", pad=3)
     shop = Shop(
         code=final_code,
         name=name,

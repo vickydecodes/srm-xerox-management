@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.counter import next_counter_code
 from app.core.utils.pagination import paginate_query
 from app.modules.service.models import Service
 
@@ -43,7 +44,7 @@ def serialize_service(s: Service) -> dict[str, Any]:
 
 
 async def create_service(db: AsyncSession, data: dict[str, Any]) -> Service:
-    code = data.get("code") or f"SRV-{uuid.uuid4().hex[:6].upper()}"
+    code = data.get("code") or await next_counter_code(db, "service", "S-", pad=3)
     materials = [
         m.model_dump() if hasattr(m, "model_dump") else m
         for m in (data.get("materials") or [])

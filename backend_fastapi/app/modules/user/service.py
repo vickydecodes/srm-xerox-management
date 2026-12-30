@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants.roles import Role
+from app.core.utils.counter import next_counter_value
 from app.core.utils.pagination import paginate_query
 from app.modules.auth.service import hash_password_async
 from app.modules.branch.models import Branch
@@ -101,7 +102,12 @@ async def create_user(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Shop is required for shop_admin role")
 
     raw_password = data.get("password") or "srm@123"
-    login_id = data.get("login_id") or f"USR-{uuid.uuid4().hex[:6].upper()}"
+    if data.get("login_id"):
+        login_id = data["login_id"]
+    else:
+        year = datetime.now(timezone.utc).strftime("%y")
+        seq = await next_counter_value(db, f"user_srm_{year}")
+        login_id = f"SRM{year}{seq:03d}"
 
     user = User(
         name=data["name"],

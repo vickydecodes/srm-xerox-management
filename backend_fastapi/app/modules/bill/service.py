@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.utils.counter import next_counter_code
 from app.core.utils.pagination import _escape_like
 from app.modules.bill.models import Bill, BillItem
 from app.modules.branch.models import Branch
@@ -21,9 +22,8 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def _generate_bill_code() -> str:
-    stamp = _utcnow().strftime("%Y%m%d")
-    return f"BILL-{stamp}-{uuid.uuid4().hex[:6].upper()}"
+async def _generate_bill_code(db: AsyncSession) -> str:
+    return await next_counter_code(db, "bill", "B-", pad=3)
 
 
 def _extract_raw_id(raw_id: Any) -> str | None:
@@ -297,7 +297,7 @@ async def create_bill(db: AsyncSession, data: dict[str, Any], created_by: str) -
     total = subtotal - discount + tax
 
     bill = Bill(
-        code=_generate_bill_code(),
+        code=await _generate_bill_code(db),
         subtotal=subtotal,
         discount=discount,
         tax=tax,
