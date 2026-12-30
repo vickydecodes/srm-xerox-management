@@ -79,10 +79,12 @@ const controllers = {
 
     const { currentPassword, newPassword } = req.body;
 
-    log('info', LOG.CHANGE_PASSWORD.REQUEST, { userId: user.id });
+    const userId = user.id || (user as any)._id;
+
+    log('info', LOG.CHANGE_PASSWORD.REQUEST, { userId });
 
     const result = await service.changePassword({
-      userId: user.id,
+      userId,
       currentPassword,
       newPassword,
     });

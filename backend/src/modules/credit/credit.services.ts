@@ -63,7 +63,9 @@ export const getAllCreditPayments = async (
 export const getCreditPaymentById = async (
   id: string
 ) => {
-  return CreditPayment.findById(id);
+  const creditPayment = await CreditPayment.findById(id);
+  if (!creditPayment) return null;
+  return enhanceCreditPayment(creditPayment);
 };
 
 

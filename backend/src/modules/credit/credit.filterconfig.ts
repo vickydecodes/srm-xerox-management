@@ -21,5 +21,5 @@ export const creditPaymentFilterConfig: FilterConfig<ICreditPayment> = {
   defaultSort: 'createdAt',
   hasActive: false,
   hasDeleted: false,
-  enhanceRefs: ['department', 'paidBy'],
+  enhanceRefs: ['department', 'paidBy', 'bills'],
 };
