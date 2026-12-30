@@ -12,7 +12,7 @@ export class LoginPage {
     this.rememberMeCheckbox = page.locator('#rememberMe');
     this.showPasswordToggle = page.locator('button[aria-label="Show password"], button[aria-label="Hide password"]');
     this.submitButton = page.locator('button[type="submit"]');
-    this.cardTitle = page.locator('[data-slot="card-title"]');
+    this.cardTitle = page.getByText(/Welcome back/i).first();
     this.heading = page.getByRole('heading', { name: /Sign-in to your workspace/i });
   }
 

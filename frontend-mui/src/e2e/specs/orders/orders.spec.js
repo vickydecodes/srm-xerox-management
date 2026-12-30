@@ -67,6 +67,6 @@ test.describe('Orders Management & Requisition Workflows', () => {
     await expect(tabs).toHaveCount(2);
 
     await tabs.nth(1).click();
-    await expect(tabs.nth(1)).toHaveAttribute('data-state', 'active');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   });
 });
