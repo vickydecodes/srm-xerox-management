@@ -283,7 +283,14 @@ async def get_all_orders(
             extra_conditions.append(
                 or_(model_cls.shop == shop_or_unassigned, model_cls.shop.is_(None))
             )
-            extra_conditions.append(model_cls.status.notin_(["pending", "rejected"]))
+            extra_conditions.append(model_cls.status.notin_(["draft", "rejected"]))
+            extra_conditions.append(
+                or_(
+                    model_cls.status != "pending",
+                    model_cls.branchAdminApproval["status"].as_string() == "approved",
+                    model_cls.superAdminApproval["status"].as_string() == "approved",
+                )
+            )
 
     searchable = ["code", "purpose", "attachmentEmail"]
     if hasattr(model_cls, "eventName"):

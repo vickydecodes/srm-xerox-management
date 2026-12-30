@@ -108,6 +108,8 @@ def test_shop_admin_sees_own_shop_and_unassigned_approved_orders_only():
         o_unassigned_approved = str(uuid.uuid4())
         o_shop_a_inprog = str(uuid.uuid4())
         o_shop_b_inprog = str(uuid.uuid4())
+        o_branch_approved_pending = str(uuid.uuid4())
+        o_draft = str(uuid.uuid4())
 
         admin_id = await get_active_user_id()
         async with AsyncSessionLocal() as db:
@@ -179,6 +181,31 @@ def test_shop_admin_sees_own_shop_and_unassigned_approved_orders_only():
                         items=[],
                         deleted=False,
                     ),
+                    Order(
+                        _id=o_branch_approved_pending,
+                        code=f"ORD-BAP-{tag}",
+                        orderType="WORK_ORDER",
+                        branch=b_id,
+                        department=d_id,
+                        shop=None,
+                        createdBy=admin_id,
+                        status="pending",
+                        branchAdminApproval={"status": "approved"},
+                        items=[],
+                        deleted=False,
+                    ),
+                    Order(
+                        _id=o_draft,
+                        code=f"ORD-DR-{tag}",
+                        orderType="WORK_ORDER",
+                        branch=b_id,
+                        department=d_id,
+                        shop=None,
+                        createdBy=admin_id,
+                        status="draft",
+                        items=[],
+                        deleted=False,
+                    ),
                 ]
             )
             await db.commit()
@@ -194,8 +221,10 @@ def test_shop_admin_sees_own_shop_and_unassigned_approved_orders_only():
                     returned_ids = {item["id"] for item in r.json()["data"]}
 
                     assert o_unassigned_approved in returned_ids
+                    assert o_branch_approved_pending in returned_ids
                     assert o_shop_a_inprog in returned_ids
                     assert o_pending not in returned_ids
+                    assert o_draft not in returned_ids
                     assert o_rejected not in returned_ids
                     assert o_shop_b_inprog not in returned_ids
 
@@ -209,7 +238,15 @@ def test_shop_admin_sees_own_shop_and_unassigned_approved_orders_only():
                 await db.execute(
                     delete(Order).where(
                         Order._id.in_(
-                            [o_pending, o_rejected, o_unassigned_approved, o_shop_a_inprog, o_shop_b_inprog]
+                            [
+                                o_pending,
+                                o_rejected,
+                                o_unassigned_approved,
+                                o_shop_a_inprog,
+                                o_shop_b_inprog,
+                                o_branch_approved_pending,
+                                o_draft,
+                            ]
                         )
                     )
                 )

@@ -8,10 +8,19 @@ export const createEntityQueryActions = ({ crud, getQuery, setQuery }) => {
 
     // Remove empty parameters
     Object.keys(nextQuery).forEach(key => {
-      if (nextQuery[key] === null || nextQuery[key] === '') {
+      if (nextQuery[key] === null || nextQuery[key] === '' || Number.isNaN(nextQuery[key])) {
         delete nextQuery[key];
       }
     });
+
+    if (nextQuery.page !== undefined) {
+      const parsedPage = Number(nextQuery.page);
+      nextQuery.page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+    }
+    if (nextQuery.limit !== undefined) {
+      const parsedLimit = Number(nextQuery.limit);
+      nextQuery.limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.floor(parsedLimit) : 10;
+    }
 
     setQuery(nextQuery);
     return crud.getAll(nextQuery);

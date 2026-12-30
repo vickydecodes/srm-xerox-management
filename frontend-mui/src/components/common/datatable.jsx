@@ -78,7 +78,9 @@ export default function DataTable({
   const isServer = manualPagination === true;
   const didMountRef = React.useRef(false);
 
-  const pageIndex = isServer ? Math.max(0, (page ?? 1) - 1) : localPageIndex;
+  const currentPage =
+    Number.isFinite(Number(page)) && Number(page) >= 1 ? Math.floor(Number(page)) : 1;
+  const pageIndex = isServer ? Math.max(0, currentPage - 1) : localPageIndex;
 
   React.useEffect(() => {
     if (!isServer || !onPaginationChange) return;
@@ -378,10 +380,10 @@ export default function DataTable({
             <Button
               variant="outlined"
               size="small"
-              disabled={page <= 1}
+              disabled={currentPage <= 1}
               onClick={() =>
                 onPaginationChange?.({
-                  page: page - 1,
+                  page: Math.max(1, currentPage - 1),
                   limit: pageSize,
                 })
               }
@@ -392,10 +394,10 @@ export default function DataTable({
             <Button
               variant="outlined"
               size="small"
-              disabled={page >= pageCount}
+              disabled={currentPage >= pageCount}
               onClick={() =>
                 onPaginationChange?.({
-                  page: page + 1,
+                  page: currentPage + 1,
                   limit: pageSize,
                 })
               }
